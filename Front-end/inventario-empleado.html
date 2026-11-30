@@ -3,120 +3,117 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panel de Empleado - Inventario | WooWGuau</title>
+    <title>Inventario y salidas | WooWGuau</title>
     <link rel="stylesheet" href="inventario-empleado.css">
     <link rel="stylesheet" href="panel-extras.css">
+    <!-- defer: el script se ejecuta cuando el HTML ya cargó -->
+    <script src="inventario-empleado.js" defer></script>
 </head>
 <body>
     <main class="emp-panel" id="emp-panel">
 
-        <!-- Navegación entre paneles del rol -->
+        <!-- Navegación entre pantallas del empleado -->
         <nav class="panel-nav" aria-label="Paneles del empleado">
             <a href="inventario-empleado.html" class="panel-nav__link panel-nav__link--current" aria-current="page">Inventario y salidas</a>
-                        <a href="empleado-incidentes.html" class="panel-nav__link">Reportar incidente</a>
+            <a href="empleado-incidentes.html" class="panel-nav__link">Reportar incidente</a>
             <a href="empleado-incidentes.html?vista=mis" class="panel-nav__link">Mis incidentes</a>
         </nav>
 
         <header class="emp-panel__header">
             <div>
-                <h1>Inventario de Productos</h1>
-                <p class="emp-panel__subtitle">Consulta de stock con actualización automática y registro de salidas - Alimentos y Accesorios</p>
+                <h1>Inventario de productos</h1>
+                <p class="emp-panel__subtitle">Consulta el stock en tiempo real y registra salidas por venta, merma o uso interno</p>
             </div>
-            <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-                <span class="live-indicator" id="live-indicator" role="status" aria-live="polite">Actualizando…</span>
+            <div class="emp-panel__acciones">
                 <span class="badge badge--role">Rol: Empleado</span>
                 <a href="empleado-incidentes.html" class="btn btn--secondary">Reportar incidente</a>
-                <a href="#modal-salida" class="btn btn--primary">+ Registrar salida</a>
+                <a href="#modal-salida" class="btn btn--primary" data-action="salida-nueva">+ Registrar salida</a>
             </div>
         </header>
 
-        <!-- Barra de Filtros -->
-        <form class="toolbar" id="filter-form" method="GET" action="/inventario/productos/">
-            <input type="text" name="q" id="search-input" class="toolbar__search" placeholder="Buscar por SKU, nombre o descripción..." aria-label="Buscar productos">
+        <!-- Estado de la actualización automática -->
+        <div class="estado-vivo">
+            <span class="live-indicator" id="live-indicator" role="status" aria-live="polite">Conectando…</span>
+            <span class="estado-vivo__nota">El stock se actualiza solo cada pocos segundos; no necesitas recargar la página.</span>
+        </div>
+
+        <!-- ===================== FILTROS =====================
+             Se aplican al momento, sin botón. Los catálogos se
+             reemplazan con los del servidor al cargar. -->
+        <form class="toolbar" id="filter-form" role="search" aria-label="Filtrar productos" onsubmit="return false;">
+            <input type="search" name="q" id="search-input" class="toolbar__search" placeholder="Buscar por SKU, nombre o marca…" aria-label="Buscar productos" autocomplete="off">
 
             <select name="especie" id="select-especie" class="toolbar__select" aria-label="Filtrar por especie">
                 <option value="">Todas las especies</option>
                 <option value="Perro">Perro</option>
                 <option value="Gato">Gato</option>
+                <option value="Multiespecie">Multiespecie</option>
             </select>
 
             <select name="categoria" id="select-categoria" class="toolbar__select" aria-label="Filtrar por categoría">
                 <option value="">Todas las categorías</option>
-                <option value="Alimento">Alimento</option>
+                <option value="Alimento Seco">Alimento Seco</option>
+                <option value="Alimento Humedo">Alimento Húmedo</option>
                 <option value="Accesorios">Accesorios</option>
+                <option value="Higiene y Limpieza">Higiene y Limpieza</option>
             </select>
 
             <select name="marca" id="select-marca" class="toolbar__select" aria-label="Filtrar por marca">
                 <option value="">Todas las marcas</option>
-                <option value="DogChow">DogChow</option>
-                <option value="CatLitter">CatLitter</option>
+                <option value="Kong">Kong</option>
+                <option value="Nupec">Nupec</option>
+                <option value="Royal Canin">Royal Canin</option>
+                <option value="Whiskas">Whiskas</option>
             </select>
 
-            <button type="submit" class="btn btn--primary btn--small">Filtrar</button>
+            <button type="button" class="btn btn--ghost btn--small" id="btn-limpiar-filtros" hidden>Limpiar filtros</button>
         </form>
 
-        <div class="stock-filters">
-    <button type="button" class="btn btn--small is-active"
-        data-stock-filter="todos">Todos</button>
+        <!-- Filtro rápido por nivel de stock (usa el stock mínimo de cada producto) -->
+        <div class="stock-filters" role="group" aria-label="Filtrar por nivel de stock">
+            <button type="button" class="stock-filter is-active" data-stock-filter="todos" aria-pressed="true">
+                Todos <span class="stock-filter__count" data-count="todos">0</span>
+            </button>
+            <button type="button" class="stock-filter" data-stock-filter="disponible" aria-pressed="false">
+                <span class="punto punto--disponible" aria-hidden="true"></span>
+                Disponible <span class="stock-filter__count" data-count="disponible">0</span>
+            </button>
+            <button type="button" class="stock-filter" data-stock-filter="bajo" aria-pressed="false">
+                <span class="punto punto--bajo" aria-hidden="true"></span>
+                Stock bajo <span class="stock-filter__count" data-count="bajo">0</span>
+            </button>
+            <button type="button" class="stock-filter" data-stock-filter="agotado" aria-pressed="false">
+                <span class="punto punto--agotado" aria-hidden="true"></span>
+                Agotado <span class="stock-filter__count" data-count="agotado">0</span>
+            </button>
+        </div>
 
-    <button type="button" class="btn btn--small"
-        data-stock-filter="disponible">Disponible (> 5)</button>
-
-    <button type="button" class="btn btn--small"
-        data-stock-filter="bajo">Stock bajo (1-5)</button>
-
-    <button type="button" class="btn btn--small"
-        data-stock-filter="agotado">Agotado (0)</button>
-</div>
-        <!-- Tabla de Inventario de Productos (solo lectura: el stock cambia con órdenes recibidas y salidas) -->
+        <!-- ===================== TABLA DE INVENTARIO =====================
+             Solo lectura: el stock sube con las órdenes recibidas y baja con
+             las salidas. No hay suma ni resta manual. Las filas las dibuja el JS. -->
         <div class="table-wrapper">
             <table class="data-table" id="inventory-table">
+                <caption class="sr-only">Inventario de productos</caption>
                 <thead>
                     <tr>
-                        <th>SKU</th>
-                        <th>Producto</th>
-                        <th>Especie</th>
-                        <th>Categoría</th>
-                        <th>Marca</th>
-                        <th>Precio</th>
-                        <th>Stock Actual</th>
-                        <th class="data-table__actions-col">Acciones</th>
+                        <th scope="col">SKU</th>
+                        <th scope="col">Producto</th>
+                        <th scope="col">Especie</th>
+                        <th scope="col">Categoría</th>
+                        <th scope="col">Marca</th>
+                        <th scope="col" class="num">Precio</th>
+                        <th scope="col" class="num">Stock</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" class="data-table__actions-col">Acciones</th>
                     </tr>
                 </thead>
-                <tbody id="inventory-tbody">
-                    <!-- Datos de prueba estáticos. Los data-* alimentan los modales Ver y Registrar salida -->
-                    <tr data-id="1" data-sku="SKU-PER-001" data-nombre="Croquetas Premium Adulto 20kg" data-desc="Alimento completo rico en proteínas para perros adultos." data-precio="899.00" data-stock="15" data-especie="Perro" data-categoria="Alimento" data-marca="DogChow">
-                        <td data-label="SKU"><strong>SKU-PER-001</strong></td>
-                        <td data-label="Producto">Croquetas Premium Adulto 20kg</td>
-                        <td data-label="Especie">Perro</td>
-                        <td data-label="Categoría">Alimento</td>
-                        <td data-label="Marca">DogChow</td>
-                        <td data-label="Precio">$899.00</td>
-                        <td data-label="Stock Actual"><span id="stock-val-1" style="font-weight:700;">15</span></td>
-                        <td data-label="Acciones" class="data-table__actions">
-                            <a href="#modal-ver" class="btn btn--small btn--ghost" data-action="ver">Ver</a>
-                            <a href="#modal-salida" class="btn btn--small btn--secondary" data-action="salida">Registrar salida</a>
-                        </td>
-                    </tr>
-                    <tr data-id="2" data-sku="SKU-GAT-002" data-nombre="Arena Sanitaria Aglutinante 10kg" data-desc="Arena para gato con control de olores." data-precio="250.00" data-stock="8" data-especie="Gato" data-categoria="Accesorios" data-marca="CatLitter">
-                        <td data-label="SKU"><strong>SKU-GAT-002</strong></td>
-                        <td data-label="Producto">Arena Sanitaria Aglutinante 10kg</td>
-                        <td data-label="Especie">Gato</td>
-                        <td data-label="Categoría">Accesorios</td>
-                        <td data-label="Marca">CatLitter</td>
-                        <td data-label="Precio">$250.00</td>
-                        <td data-label="Stock Actual"><span id="stock-val-2" style="font-weight:700;">8</span></td>
-                        <td data-label="Acciones" class="data-table__actions">
-                            <a href="#modal-ver" class="btn btn--small btn--ghost" data-action="ver">Ver</a>
-                            <a href="#modal-salida" class="btn btn--small btn--secondary" data-action="salida">Registrar salida</a>
-                        </td>
-                    </tr>
-                </tbody>
+                <tbody id="inventory-tbody"></tbody>
             </table>
+            <p class="data-table__empty" id="tabla-vacia" hidden>No hay productos que coincidan con los filtros.</p>
         </div>
 
         <footer class="emp-panel__footer">
-            <span id="result-count">Mostrando 2 productos de prueba</span>
+            <span id="result-count">Cargando productos…</span>
             <div class="pagination" id="pagination-container"></div>
         </footer>
     </main>
@@ -131,46 +128,62 @@
                 <h2 id="titulo-salida">Registrar salida</h2>
                 <a href="#emp-panel" class="modal__close" aria-label="Cerrar">×</a>
             </header>
-            <form class="form" id="form-salida" action="/inventario/salidas/" method="POST">
+
+            <!-- novalidate: las validaciones y mensajes los maneja inventario-empleado.js -->
+            <form class="form" id="form-salida" action="/inventario/salidas/" method="POST" novalidate>
+                <p class="form__error form__error--general" data-error-for="general" aria-live="polite"></p>
+
                 <div class="form__grid">
                     <div class="form__group form__group--full">
                         <label for="salida-producto">Producto</label>
                         <select id="salida-producto" name="id_producto" required>
                             <option value="">Seleccionar…</option>
-                            <option value="1">SKU-PER-001 · Croquetas Premium Adulto 20kg</option>
-                            <option value="2">SKU-GAT-002 · Arena Sanitaria Aglutinante 10kg</option>
                         </select>
-                        <p class="form__hint" id="salida-disponible">Stock disponible: —</p>
+                        <small class="form__error" data-error-for="id_producto" aria-live="polite"></small>
+                        <p class="salida-disponible" id="salida-disponible" aria-live="polite">Elige un producto para ver su stock.</p>
                     </div>
+
                     <div class="form__group">
                         <label for="salida-tipo">Tipo de salida</label>
-                        <select id="salida-tipo" name="tipo" required>
-                            <option value="venta">Venta</option>
-                            <option value="merma">Merma</option>
-                            <option value="uso_interno">Uso interno</option>
+                        <select id="salida-tipo" name="tipo_movimiento" required>
+                            <option value="Venta">Venta</option>
+                            <option value="Merma">Merma</option>
+                            <option value="Uso Interno">Uso interno</option>
                         </select>
+                        <small class="form__error" data-error-for="tipo_movimiento" aria-live="polite"></small>
                     </div>
                     <div class="form__group">
                         <label for="salida-cantidad">Cantidad</label>
-                        <input type="number" id="salida-cantidad" name="cantidad" min="1" step="1" value="1" required>
+                        <input type="number" id="salida-cantidad" name="cantidad" min="1" step="1" value="1" inputmode="numeric" required>
+                        <small class="form__error" data-error-for="cantidad" aria-live="polite"></small>
                     </div>
+
                     <div class="form__group form__group--full">
-                        <label for="salida-nota">Nota (opcional)</label>
-                        <input type="text" id="salida-nota" name="nota" maxlength="150" placeholder="Ej. Empaque roto">
+                        <label for="salida-nota">Observaciones <span class="form__optional" id="salida-nota-etiqueta">(opcional)</span></label>
+                        <input type="text" id="salida-nota" name="observaciones" maxlength="255" placeholder="Ej. Empaque roto">
+                        <small class="form__error" data-error-for="observaciones" aria-live="polite"></small>
                     </div>
                 </div>
-                <p class="notice" style="margin-top:14px;">
-                    La salida se registra con tu usuario, la fecha y el tipo. El sistema verifica que alcance el stock.
+
+                <!-- Resumen de la salida: total de la venta y stock que quedará -->
+                <dl class="salida-resumen" id="salida-resumen" hidden>
+                    <div id="salida-resumen-total"><dt>Total de la venta</dt><dd id="salida-total">—</dd></div>
+                    <div><dt>Stock después de la salida</dt><dd id="salida-restante">—</dd></div>
+                </dl>
+
+                <p class="notice salida-aviso">
+                    La salida se registra con tu usuario y la fecha actual. El sistema verifica que alcance el stock.
                 </p>
+
                 <footer class="modal__footer">
                     <a href="#emp-panel" class="btn btn--ghost">Cancelar</a>
-                    <button type="submit" class="btn btn--primary">Registrar salida</button>
+                    <button type="submit" class="btn btn--primary" id="btn-registrar">Registrar salida</button>
                 </footer>
             </form>
         </div>
     </div>
 
-    <!-- MODAL: Ver detalle -->
+    <!-- MODAL: Ver detalle del producto -->
     <div class="modal" id="modal-ver" role="dialog" aria-modal="true" aria-labelledby="titulo-ver">
         <a href="#emp-panel" class="modal__overlay" aria-label="Cerrar"></a>
         <div class="modal__content">
@@ -178,39 +191,35 @@
                 <h2 id="titulo-ver">Detalle del producto</h2>
                 <a href="#emp-panel" class="modal__close" aria-label="Cerrar">×</a>
             </header>
+
+            <div class="producto-cabecera">
+                <div>
+                    <p class="producto-cabecera__sku" id="ver-sku">—</p>
+                    <p class="producto-cabecera__nombre" id="ver-nombre">—</p>
+                </div>
+                <div class="producto-cabecera__stock">
+                    <span class="producto-cabecera__numero" id="ver-stock">—</span>
+                    <span class="producto-cabecera__etiqueta">piezas</span>
+                    <span id="ver-estado"></span>
+                </div>
+            </div>
+
             <dl class="detail">
-                <div><dt>ID</dt><dd id="ver-id">—</dd></div>
-                <div><dt>SKU</dt><dd id="ver-sku">—</dd></div>
-                <div><dt>Nombre</dt><dd id="ver-nombre">—</dd></div>
                 <div><dt>Descripción</dt><dd id="ver-desc">—</dd></div>
-                <div><dt>Precio</dt><dd id="ver-precio">—</dd></div>
-                <div><dt>Stock Actual</dt><dd id="ver-stock">—</dd></div>
+                <div><dt>Precio al público</dt><dd id="ver-precio">—</dd></div>
+                <div><dt>Stock mínimo</dt><dd id="ver-minimo">—</dd></div>
+                <div><dt>Caducidad</dt><dd id="ver-caducidad">—</dd></div>
                 <div><dt>Especie</dt><dd id="ver-especie">—</dd></div>
                 <div><dt>Categoría</dt><dd id="ver-categoria">—</dd></div>
                 <div><dt>Marca</dt><dd id="ver-marca">—</dd></div>
-                <div><dt>Estatus</dt><dd id="ver-estatus">—</dd></div>
             </dl>
+
             <footer class="modal__footer">
-                <a href="#emp-panel" class="btn btn--primary">Cerrar</a>
+                <a href="#emp-panel" class="btn btn--ghost">Cerrar</a>
+                <a href="#modal-salida" class="btn btn--primary" id="ver-btn-salida" data-action="salida">Registrar salida</a>
             </footer>
         </div>
     </div>
 
-    <!-- MODAL: Alertas del sistema -->
-    <div id="alert-modal" class="modal modal--small">
-        <div class="modal__overlay" onclick="closeAlertModal()"></div>
-        <div class="modal__content">
-            <header class="modal__header">
-                <h2 id="alert-title">Aviso</h2>
-                <a href="#" class="modal__close" onclick="closeAlertModal(); return false;">&times;</a>
-            </header>
-            <p id="alert-message" class="modal__text">Mensaje...</p>
-            <div class="modal__footer">
-                <button type="button" class="btn btn--primary btn--small" onclick="closeAlertModal()">Entendido</button>
-            </div>
-        </div>
-    </div>
-
-    <script src="inventario-empleado.js"></script>
 </body>
 </html>
