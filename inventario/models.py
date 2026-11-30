@@ -39,7 +39,86 @@ class Producto(models.Model):
     categoria = models.ForeignKey(CategoriaProducto, on_delete=models.PROTECT, db_column="id_categoria")
     marca = models.ForeignKey(MarcaComercial, on_delete=models.PROTECT, db_column="id_marca")
     estatus_producto = models.BooleanField(default=True)   # 1 activo, 0 descontinuado
+    costo_unitario = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    stock_minimo = models.IntegerField(default=5)
 
     class Meta:
         managed = False
         db_table = "inventario_productos"
+
+
+class MovimientoInventario(models.Model):
+
+    COMPRA = "Compra"
+    VENTA = "Venta"
+    MERMA = "Merma"
+    USO_INTERNO = "Uso Interno"
+
+    TIPOS = [
+        (COMPRA, "Compra"),
+        (VENTA, "Venta"),
+        (MERMA, "Merma"),
+        (USO_INTERNO, "Uso Interno"),
+    ]
+
+    id_movimiento = models.AutoField(primary_key=True)
+
+    producto = models.ForeignKey(
+        "inventario.Producto",
+        on_delete=models.PROTECT,
+        db_column="id_producto",
+        related_name="movimientos"
+    )
+
+    tipo_movimiento = models.CharField(
+        max_length=11,
+        choices=TIPOS
+    )
+
+    cantidad = models.IntegerField()
+
+    precio_unitario = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True
+    )
+
+    usuario = models.ForeignKey(
+        "usuarios.UsuarioSistema",
+        on_delete=models.PROTECT,
+        db_column="id_usuario",
+        related_name="movimientos_inventario"
+    )
+
+    orden = models.ForeignKey(
+        "compras.OrdenCompra",
+        on_delete=models.SET_NULL,
+        db_column="id_orden",
+        null=True,
+        blank=True,
+        related_name="movimientos_inventario"
+    )
+
+    observaciones = models.CharField(
+        max_length=255,
+        null=True,
+        blank=True
+    )
+
+    fecha_alta = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    fecha_modificacion = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    class Meta:
+        managed = False
+        db_table = "movimientos_inventario"
+
+    def __str__(self):
+        return f"{self.tipo_movimiento} - {self.producto}"
