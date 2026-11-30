@@ -56,6 +56,8 @@ BD_GRANT="${BD//_/\\_}"
 TMP="$(mktemp)"
 trap 'rm -f "$TMP"' EXIT
 {
+  # run-command ejecuta con sh (dash); se relanza con bash
+  echo '[ -z "$BASH_VERSION" ] && exec bash "$0" "$@"'
   echo 'set -euo pipefail'
   printf 'H=%q\n' "${MYSQL_SERVER_NAME}.mysql.database.azure.com"
   printf 'U=%q\n' "$MYSQL_ADMIN_USER"
