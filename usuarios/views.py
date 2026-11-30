@@ -7,11 +7,15 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 
 from .models import UsuarioSistema
 
-# Ajusta estos nombres si BD usó otros en la tabla roles_usuario (se compara en minúsculas)
+# Los nombres de rol se comparan en minúsculas.
 ROLES_ADMIN = {"administrador", "admin"}
 ROLES_EMPLEADO = {"empleado"}
 ROLES_GERENTE = {"gerente"}
-DESTINOS = {"admin": "panel_admin", "gerente": "panel_gerente", "empleado": "panel_empleado"}
+DESTINOS = {
+    "admin": "panel_admin",
+    "gerente": "panel_gerente",
+    "empleado": "panel_empleado",
+}
 
 
 def _tipo_de_rol(nombre_rol):
@@ -34,8 +38,12 @@ def login_view(request):
     contrasena = request.POST.get("contrasena", "")
 
     if not correo or not contrasena:
-        return render(request, "usuarios/index.html",
-                      {"error": "Escribe tu correo y tu contraseña."}, status=400)
+        return render(
+            request,
+            "usuarios/index.html",
+            {"error": "Escribe tu correo y tu contraseña."},
+            status=400,
+        )
 
     try:
         user = UsuarioSistema.objects.select_related("rol").get(correo__iexact=correo)
@@ -43,50 +51,72 @@ def login_view(request):
         user = None
 
     if user is None or not user.verificar_contrasena(contrasena):
-        return render(request, "usuarios/index.html",
-                      {"error": "Correo o contraseña incorrectos."}, status=401)
-    # 4. Cuenta activa
-    if not user.estatus_cuenta:
-        return render(request, "usuarios/index.html",
-                      {"error": "Tu cuenta está inactiva. Contacta al administrador."},
-                      status=403)
+        return render(
+            request,
+            "usuarios/index.html",
+            {"error": "Correo o contraseña incorrectos."},
+            status=401,
+        )
 
-    # 5. Rol válido
+    if not user.estatus_cuenta:
+        return render(
+            request,
+            "usuarios/index.html",
+            {"error": "Tu cuenta está inactiva. Contacta al administrador."},
+            status=403,
+        )
+
     tipo = _tipo_de_rol(user.rol.nombre_rol)
     if tipo is None:
-        return render(request, "usuarios/index.html",
-                      {"error": "Tu cuenta no tiene un rol válido. Contacta al administrador."},
-                      status=403)
+        return render(
+            request,
+            "usuarios/index.html",
+            {"error": "Tu cuenta no tiene un rol válido. Contacta al administrador."},
+            status=403,
+        )
 
-    # 6. Registrar el acceso (esto también actualiza fecha_modificacion por el ON UPDATE de MySQL)
-    UsuarioSistema.objects.filter(pk=user.pk).update(fecha_ultimo_acceso=timezone.now())
+    UsuarioSistema.objects.filter(pk=user.pk).update(
+        fecha_ultimo_acceso=timezone.now()
+    )
 
-    # 7. Iniciar sesión con los datos mínimos
     request.session.cycle_key()
     request.session["usuario_id"] = user.pk
     request.session["nombre_usuario"] = user.nombre_usuario
-    request.session["rol"] = tipo   # "admin" o "empleado"
+    request.session["rol"] = tipo  # "admin", "empleado" o "gerente"
 
-    # 8. Redirigir según el rol
     return redirect(DESTINOS[tipo])
+
 
 def logout_view(request):
     request.session.flush()
     return redirect("login")
 
+
 @ensure_csrf_cookie
 @rol_requerido("admin")
 def panel_admin(request):
-    return render(request, "usuarios/panel_admin.html",
-                  {"nombre": request.session.get("nombre_usuario")})
+    return render(
+        request,
+        "usuarios/panel_admin.html",
+        {"nombre": request.session.get("nombre_usuario")},
+    )
+
 
 @ensure_csrf_cookie
 @rol_requerido("empleado")
 def panel_empleado(request):
-    return render(request, "usuarios/panel_empleado.html",
-                  {"nombre": request.session.get("nombre_usuario")})
+    return render(
+        request,
+        "usuarios/panel_empleado.html",
+        {"nombre": request.session.get("nombre_usuario")},
+    )
+
+
 @ensure_csrf_cookie
 @rol_requerido("gerente")
 def panel_gerente(request):
-    return render(request, "usuarios/panel_gerente.html",
-                  {"nombre": request.session.get("nombre_usuario")})
+    return render(
+        request,
+        "usuarios/panel_gerente.html",
+        {"nombre": request.session.get("nombre_usuario")},
+    )

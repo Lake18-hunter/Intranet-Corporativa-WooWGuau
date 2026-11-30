@@ -1,21 +1,11 @@
-
 from django.urls import path
 from . import views
 
 urlpatterns = [
-
     # PROVEEDORES
-    path(
-        "proveedores/",
-        views.proveedores_lista,
-        name="proveedores_lista"
-    ),
+    path("proveedores/", views.proveedores_lista, name="proveedores_lista"),
 
-    path(
-        "proveedores/crear/",
-        views.proveedor_crear,
-        name="proveedor_crear"
-    ),
+    path("proveedores/crear/", views.proveedor_crear, name="proveedor_crear"),
 
     path(
         "proveedores/<int:id_proveedor>/",
@@ -30,17 +20,9 @@ urlpatterns = [
     ),
 
     # ÓRDENES DE COMPRA
-    path(
-        "ordenes/",
-        views.ordenes_lista,
-        name="ordenes_lista"
-    ),
+    path("ordenes/", views.ordenes_lista, name="ordenes_lista"),
 
-    path(
-        "ordenes/crear/",
-        views.orden_crear,
-        name="orden_crear"
-    ),
+    path("ordenes/crear/", views.orden_crear, name="orden_crear"),
 
     path(
         "ordenes/<int:id_orden>/",
@@ -53,9 +35,10 @@ urlpatterns = [
         views.orden_cambiar_estatus,
         name="orden_cambiar_estatus"
     ),
+
     path(
-    "ordenes/<int:id_orden>/recibir/",
-    views.orden_recibir,
-    name="orden_recibir"
+        "ordenes/<int:id_orden>/recibir/",
+        views.orden_recibir,
+        name="orden_recibir"
     ),
 ]
