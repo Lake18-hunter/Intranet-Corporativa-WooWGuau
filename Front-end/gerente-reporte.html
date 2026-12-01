@@ -37,7 +37,7 @@
         El administrador generará una contraseña temporal y te la entregará por un canal seguro.
       </p>
 
-      <form class="form" id="form-reporte" action="/reportes/gerente/" method="post">
+      <form class="form" id="form-reporte" action="#" method="post">
         <div class="form__grid">
           <!-- Datos tomados de la sesión: no se teclean -->
           <div class="form__group">
@@ -104,37 +104,8 @@
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td data-label="ID">003</td>
-            <td data-label="Fecha">16/11/2026 10:42</td>
-            <td data-label="Tipo"><span class="badge badge--info">Cambio de contraseña</span></td>
-            <td data-label="Asunto">Solicito restablecer mi contraseña</td>
-            <td data-label="Estatus"><span class="badge badge--warning">Pendiente</span></td>
-            <td data-label="Acciones" class="data-table__actions">
-              <a href="#modal-ver" class="btn btn--small btn--ghost">Ver</a>
-            </td>
-          </tr>
-          <tr>
-            <td data-label="ID">002</td>
-            <td data-label="Fecha">15/11/2026 16:05</td>
-            <td data-label="Tipo"><span class="badge badge--role">Datos de un empleado</span></td>
-            <td data-label="Asunto">Correo mal escrito de Carlos Ramírez</td>
-            <td data-label="Estatus"><span class="badge badge--warning">Pendiente</span></td>
-            <td data-label="Acciones" class="data-table__actions">
-              <a href="#modal-ver" class="btn btn--small btn--ghost">Ver</a>
-            </td>
-          </tr>
-          <tr>
-            <td data-label="ID">001</td>
-            <td data-label="Fecha">13/11/2026 09:15</td>
-            <td data-label="Tipo"><span class="badge badge--role">Datos propios</span></td>
-            <td data-label="Asunto">Actualizar mi teléfono de contacto</td>
-            <td data-label="Estatus"><span class="badge badge--success">Atendido</span></td>
-            <td data-label="Acciones" class="data-table__actions">
-              <a href="#modal-ver" class="btn btn--small btn--ghost">Ver</a>
-            </td>
-          </tr>
-        </tbody>
+        <!-- Las filas se generan desde JavaScript. -->
+      </tbody>
       </table>
     </div>
 
@@ -174,5 +145,8 @@
     </div>
   </div>
 
+
+  <script src="static/usuarios/api.js"></script>
+  <script src="gerente-panel.js"></script>
 </body>
 </html>

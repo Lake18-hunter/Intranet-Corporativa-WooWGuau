@@ -11,7 +11,7 @@
    Al integrar con Django, cambia a false.
    ===================================================== */
 
-const USAR_DATOS_DE_PRUEBA = true;
+const USAR_DATOS_DE_PRUEBA = false;
 const INTERVALO_ACTUALIZACION_MS = 12000;   // entre 10 y 15 segundos
 
 /* ---------- Rutas del backend ----------
