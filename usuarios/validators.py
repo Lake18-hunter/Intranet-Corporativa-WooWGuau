@@ -91,3 +91,177 @@ def validar_empleado(datos):
             limpio["estatus_laboral"] = estatus
 
     return limpio, errores
+
+
+# -----------------------------------------
+# VALIDACIONES DE CUENTAS DE USUARIO
+# -----------------------------------------
+
+RE_CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+RE_USUARIO = re.compile(r"^[A-Za-z0-9._-]{3,50}$")
+
+ROLES_ASIGNABLES = ("gerente", "empleado")
+
+CONTRASENA_MIN = 8
+CONTRASENA_MAX = 128
+
+
+def _validar_contrasena(valor, correo):
+    """
+    Devuelve un mensaje de error si la contraseña
+    no cumple las reglas de seguridad.
+    """
+
+    if len(valor) < CONTRASENA_MIN or len(valor) > CONTRASENA_MAX:
+        return (
+            f"La contraseña debe tener entre "
+            f"{CONTRASENA_MIN} y {CONTRASENA_MAX} caracteres."
+        )
+
+    if re.search(r"[\x00-\x1f\x7f]", valor):
+        return "La contraseña contiene caracteres no permitidos."
+
+    if valor != valor.strip():
+        return "La contraseña no puede empezar ni terminar con espacios."
+
+    if (
+        not re.search(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]", valor)
+        or not re.search(r"[0-9]", valor)
+    ):
+        return "La contraseña debe incluir al menos una letra y un número."
+
+    if correo and valor.lower() in (
+        correo.lower(),
+        correo.split("@")[0].lower()
+    ):
+        return "La contraseña no puede ser igual al correo."
+
+    return None
+
+
+def validar_cuenta(datos, es_alta):
+    """
+    Recibe request.POST.
+
+    En el alta, el correo y la contraseña son obligatorios.
+    En la edición, la contraseña es opcional.
+    El nombre de usuario no se modifica durante la edición.
+
+    Devuelve:
+        (datos_limpios, errores)
+    """
+
+    limpio, errores = {}, {}
+
+    # -------------------------------------
+    # CORREO ELECTRÓNICO
+    # -------------------------------------
+
+    correo = limpiar_texto(
+        datos.get("correo")
+    ).lower()
+
+    if not correo:
+        errores["correo"] = "El correo es obligatorio."
+
+    elif len(correo) > 100 or not RE_CORREO.match(correo):
+        errores["correo"] = (
+            "El correo no es válido (máximo 100 caracteres)."
+        )
+
+    else:
+        limpio["correo"] = correo
+
+    # -------------------------------------
+    # NOMBRE DE USUARIO
+    # -------------------------------------
+
+    limpio["nombre_usuario"] = None
+
+    usuario = limpiar_texto(
+        datos.get("nombre_usuario")
+    )
+
+    if es_alta and usuario:
+
+        if not RE_USUARIO.match(usuario):
+            errores["nombre_usuario"] = (
+                "El usuario debe tener de 3 a 50 caracteres: "
+                "letras, números, punto, guion y guion bajo."
+            )
+
+        else:
+            limpio["nombre_usuario"] = usuario
+
+    # -------------------------------------
+    # CONTRASEÑA
+    # -------------------------------------
+
+    # No limpiar la contraseña porque se utiliza
+    # exactamente como la introduce el usuario.
+    contrasena = datos.get("contrasena", "") or ""
+
+    if not contrasena:
+
+        if es_alta:
+            errores["contrasena"] = (
+                "La contraseña es obligatoria."
+            )
+
+        else:
+            limpio["contrasena"] = None
+
+    else:
+
+        problema = _validar_contrasena(
+            contrasena,
+            limpio.get("correo")
+        )
+
+        if problema:
+            errores["contrasena"] = problema
+
+        else:
+            limpio["contrasena"] = contrasena
+
+    # -------------------------------------
+    # ROL
+    # -------------------------------------
+
+    rol = limpiar_texto(
+        datos.get("rol")
+    ).lower()
+
+    if rol not in ROLES_ASIGNABLES:
+
+        errores["rol"] = (
+            "El rol debe ser Gerente o Empleado."
+        )
+
+    else:
+        limpio["rol"] = rol
+
+    # -------------------------------------
+    # ESTATUS DE CUENTA
+    # -------------------------------------
+
+    estatus = limpiar_texto(
+        datos.get("estatus_cuenta")
+    )
+
+    if not estatus:
+        limpio["estatus_cuenta"] = None
+
+    elif estatus not in ("0", "1"):
+
+        errores["estatus_cuenta"] = (
+            "El estatus de la cuenta debe ser "
+            "1 (activa) o 0 (inactiva)."
+        )
+
+    else:
+        limpio["estatus_cuenta"] = (
+            estatus == "1"
+        )
+
+    return limpio, errores

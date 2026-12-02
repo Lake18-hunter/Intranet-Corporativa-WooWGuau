@@ -1,25 +1,80 @@
 from functools import wraps
+
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect
 from django.views.decorators.cache import never_cache
 
+from .models import UsuarioSistema
+
+
+def _normalizar_rol(nombre_rol):
+    """Convierte los nombres de rol a los identificadores usados por las vistas."""
+    rol = (nombre_rol or "").strip().lower()
+
+    equivalencias = {
+        "administrador": "admin",
+        "admin": "admin",
+        "gerente": "gerente",
+        "empleado": "empleado",
+    }
+
+    return equivalencias.get(rol, rol)
+
 
 def rol_requerido(*roles_permitidos):
-    """Protege una vista: exige sesión iniciada y que el rol esté permitido."""
+    """
+    Protege una vista:
+    - Exige una sesión iniciada.
+    - Comprueba que la cuenta todavía exista y esté activa.
+    - Actualiza el rol de la sesión con el registrado en la base de datos.
+    - Comprueba que el rol tenga permiso para acceder.
+    """
+
     def decorador(vista):
+
         @wraps(vista)
-        @never_cache  # evita que el botón "atrás" muestre un panel guardado tras cerrar sesión
+        @never_cache
         def envoltura(request, *args, **kwargs):
-            # 1. Sin sesión -> al login
-            if "usuario_id" not in request.session:
+
+            # 1. Comprobar que exista una sesión iniciada.
+            usuario_id = request.session.get("usuario_id")
+
+            if not usuario_id:
                 return redirect("login")
-            # 2. Con sesión pero rol no permitido -> bloqueado
-            if request.session.get("rol") not in roles_permitidos:
+
+            # 2. Consultar la cuenta y comprobar que siga activa.
+            usuario = (
+                UsuarioSistema.objects
+                .select_related("rol")
+                .filter(
+                    pk=usuario_id,
+                    estatus_cuenta=True
+                )
+                .first()
+            )
+
+            # Si la cuenta fue desactivada o ya no existe,
+            # se invalida completamente la sesión.
+            if usuario is None:
+                request.session.flush()
+                return redirect("login")
+
+            # 3. Obtener el rol actual desde la base de datos.
+            rol_actual = _normalizar_rol(usuario.rol.nombre_rol)
+
+            # 4. Actualizar el rol guardado en la sesión.
+            request.session["rol"] = rol_actual
+
+            # 5. Comprobar los permisos para la vista solicitada.
+            if rol_actual not in roles_permitidos:
                 return HttpResponseForbidden(
                     "<h1>Acceso denegado</h1>"
                     "<p>No tienes permiso para ver esta página.</p>"
                     "<a href='javascript:history.back()'>Volver</a>"
                 )
+
             return vista(request, *args, **kwargs)
+
         return envoltura
+
     return decorador
