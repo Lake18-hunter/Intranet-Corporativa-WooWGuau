@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Indicadores Comerciales y Desempeño - WooWGuau</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'graficas/Estilo.css' %}">
+</head>
+<body>
+
+    <div class="container-fluid px-4 px-lg-5 py-4 contenedor-principal">
+        <div class="encabezado-admin d-flex flex-wrap justify-content-between align-items-center mb-4">
+            <div>
+                <h4 class="mb-1 fw-bold">Indicadores Comerciales y Desempeño — WooWGuau</h4>
+                <small class="opacity-75">Resumen general de ingresos, demanda por especie y detalle operativo de ventas</small>
+            </div>
+            <span class="badge bg-light text-dark px-3 py-2 rounded-pill fw-semibold mt-2 mt-md-0">
+                Administración General · Últimos 30 días
+            </span>
+        </div>
+
+        <!-- KPIs -->
+        <div class="row g-3 mb-4 justify-content-center">
+            <div class="col-md-4">
+                <div class="caja-kpi verde">
+                    <span>Ingresos acumulados del mes</span>
+                    ${{ total_ingresos|floatformat:2 }}
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="caja-kpi">
+                    <span>Especie con mayor demanda</span>
+                    {{ especie_mayor_demanda }} ({{ porcentaje_especie }}%)
+                </div>
+            </div>
+            <div class="col-md-4">
+    <div class="caja-kpi">
+        <span>Empleado con más operaciones</span>
+        {{ empleado_mas_operaciones }}
+        <small>
+            {{ cantidad_operaciones_empleado }} operaciones
+        </small>
+    </div>
+    </div>
+            <div class="col-md-4">
+                <div class="caja-kpi morado">
+                    <span>Operaciones registradas</span>
+                    {{ total_operaciones }} ventas
+                </div>
+            </div>
+        </div>
+
+        <!-- Gráficas Generales -->
+        <div class="row g-4 justify-content-center mb-4">
+            <div class="col-lg-7">
+                <div class="contenedor-grafica">
+                    <div>
+                        <h6>Tendencia de Ingresos Semanales ($ MXN)</h6>
+                        <p class="subtitulo-grafica">Comportamiento de ventas registradas en tienda</p>
+                    </div>
+                    <div class="caja-canvas">
+                        <canvas id="graficaVentas"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                <div class="contenedor-grafica">
+                    <div>
+                        <h6>Consumo por Especie</h6>
+                        <p class="subtitulo-grafica">Distribución porcentual por tipo de mascota</p>
+                    </div>
+                    <div class="caja-canvas">
+                        <canvas id="graficaEspecies"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-12">
+                <div class="contenedor-grafica">
+                    <div>
+                        <h6>Desempeño por Colaborador</h6>
+                        <p class="subtitulo-grafica">Ventas y movimientos atendidos por integrante del equipo</p>
+                    </div>
+                    <div class="caja-canvas">
+                        <canvas id="graficaEmpleados"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla de últimos movimientos -->
+        <div class="row">
+            <div class="col-12">
+                <div class="tarjeta-tabla">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+                        <div>
+                            <h6>Detalle de Últimas Ventas Registradas</h6>
+                            <small class="text-muted">Desglose de productos vendidos, especie, responsable y monto</small>
+                        </div>
+                        <span class="badge bg-primary">Movimientos recientes</span>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-hover tabla-detalle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Producto</th>
+                                    <th>Especie</th>
+                                    <th>Cantidad</th>
+                                    <th>Atendido por</th>
+                                    <th>Total Venta</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for venta in ultimas_ventas %}
+<tr>
+    <td>{{ venta.fecha_alta|date:"d/m/Y" }}</td>
+
+    <td class="fw-semibold">
+        {{ venta.producto.nombre_producto }}
+    </td>
+
+    <td>
+        {{ venta.producto.especie.nombre_especie }}
+    </td>
+
+    <td>
+        {{ venta.cantidad }} piezas
+    </td>
+
+    <td>
+        {{ venta.usuario.nombre_usuario }}
+    </td>
+
+    <td class="fw-bold text-success">
+        ${{ venta.total_venta|floatformat:2 }}
+    </td>
+</tr>
+{% empty %}
+<tr>
+    <td colspan="6" class="text-center text-muted py-4">
+        No hay ventas registradas en los últimos 30 días.
+    </td>
+</tr>
+{% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {   
+       
+       
+       // Datos de prueba para ingresos (por ahora se conservan)
+// Datos reales de ingresos semanales
+var semanas = JSON.parse(
+    document.getElementById('semanas-labels').textContent
+);
+
+var totalVentas = JSON.parse(
+    document.getElementById('semanas-data').textContent
+);
+
+// Datos reales de ventas por especie
+var especies = JSON.parse(
+    document.getElementById('especies-labels').textContent
+);
+
+var ventasEspecie = JSON.parse(
+    document.getElementById('especies-data').textContent
+);
+
+// Datos reales de operaciones por empleado
+var empleados = JSON.parse(
+    document.getElementById('empleados-labels').textContent
+);
+
+var operacionesEmpleado = JSON.parse(
+    document.getElementById('empleados-data').textContent
+);
+
+        var ctx1 = document.getElementById('graficaVentas').getContext('2d');
+        new Chart(ctx1, {
+            type: 'line',
+            data: {
+                labels: semanas,
+                datasets: [{
+                    label: 'Ingresos ($ MXN)',
+                    data: totalVentas,
+                    borderColor: '#0d9488',
+                    backgroundColor: 'rgba(13, 148, 136, 0.14)',
+                    borderWidth: 2.5,
+                    pointBackgroundColor: '#0d9488',
+                    pointRadius: 5,
+                    tension: 0.3,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+
+        var ctx2 = document.getElementById('graficaEspecies').getContext('2d');
+        new Chart(ctx2, {
+            type: 'doughnut',
+            data: {
+                labels: especies,
+                datasets: [{
+                    data: ventasEspecie,
+                    backgroundColor: ['#3b82f6', '#10b981', '#f59e0b'],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+
+        var ctx3 = document.getElementById('graficaEmpleados').getContext('2d');
+        new Chart(ctx3, {
+            type: 'bar',
+            data: {
+                labels: empleados,
+                datasets: [{
+                    label: 'Ventas atendidas',
+                    data: operacionesEmpleado,
+                    backgroundColor: '#6366f1',
+                    borderRadius: 6,
+                    barPercentage: 0.45
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+    
+         });
+    </script>
+    
+        {{ especies_labels|json_script:"especies-labels" }}
+          {{ especies_data|json_script:"especies-data" }}
+          {{ empleados_labels|json_script:"empleados-labels" }}
+          {{ empleados_data|json_script:"empleados-data" }} 
+          {{ semanas_labels|json_script:"semanas-labels" }}
+          {{ semanas_data|json_script:"semanas-data" }} 
+
+    <script>
+    // Aquí permanece todo tu código actual de las tres gráficas.
+</script>
+</body>
+</html>
