@@ -17,9 +17,10 @@ const INTERVALO_ACTUALIZACION_MS = 12000;   // entre 10 y 15 segundos
 /* ---------- Rutas del backend ----------
    productos y catalogos ya existen; salidas es la PROPUESTA para backend. */
 const RUTAS = {
-  productos: "/inventario/productos/",   // GET  → { productos: [...] }
-  catalogos: "/inventario/catalogos/",   // GET  → { especies, categorias, marcas }
-  salidas:   "/inventario/salidas/",     // POST → { producto: {...} }
+    productos: "/inventario/productos/",
+    catalogos: "/inventario/catalogos/",
+    salidas: (idProducto) =>
+        `/inventario/productos/${encodeURIComponent(idProducto)}/salida/`,
 };
 
 /* ---------- Datos de prueba ----------
@@ -185,7 +186,7 @@ const api = {
     }
   },
 
-  async registrarSalida(formData) {
+ async registrarSalida(formData) {
     if (USAR_DATOS_DE_PRUEBA) {
       const p = productosPrueba.find((x) => x.id_producto === Number(formData.get("id_producto")));
       const cantidad = Number(formData.get("cantidad"));
@@ -198,9 +199,12 @@ const api = {
       return { ok: true, status: 201, datos: { producto: { ...p } } };
     }
     try {
-      const resp = await fetch(RUTAS.salidas, {
+      const idProducto = formData.get("id_producto");
+      const resp = await fetch(RUTAS.salidas(idProducto), {
         method: "POST",
-        headers: { "X-CSRFToken": obtenerCookie("csrftoken") || "" },
+        headers: {
+          "X-CSRFToken": obtenerCSRFToken(),
+        },
         body: formData,
         credentials: "same-origin",
       });

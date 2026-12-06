@@ -1,3 +1,223 @@
-<h1>Panel de empleado (provisional)</h1>
-<p>Sesión de {{ nombre }}</p>
-<a href="{% url 'logout' %}">Cerrar sesión</a>
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventario y salidas | WooWGuau</title>
+    <link rel="stylesheet" href="{% static 'usuarios/inventario-empleado.css' %}">
+    <link rel="stylesheet" href="{% static 'usuarios/panel-extras.css' %}">
+    <!-- defer: el script se ejecuta cuando el HTML ya cargó -->
+    <script src="{% static 'usuarios/inventario-empleado.js' %}" defer></script>
+</head>
+<body data-pagina="inventario-empleado" data-usuario="{{ nombre|default:'' }}">
+    <main class="emp-panel" id="emp-panel">
+
+        <!-- Navegación entre pantallas del empleado -->
+        <nav class="panel-nav" aria-label="Paneles del empleado">
+            <a href="{% url 'panel_empleado' %}" class="panel-nav__link panel-nav__link--current" aria-current="page">Inventario y salidas</a>
+            <a href="{% url 'empleado_incidentes' %}" class="panel-nav__link">Reportar incidente</a>
+            <a href="{% url 'empleado_incidentes' %}?vista=mis" class="panel-nav__link">Mis incidentes</a>
+          {% include "usuarios/_barra_sesion.html" with rol="empleado" %}
+        </nav>
+
+        <header class="emp-panel__header">
+            <div>
+                <h1>Inventario de productos</h1>
+                <p class="emp-panel__subtitle">Consulta el stock y registra salidas por venta, merma o uso interno</p>
+            </div>
+            <div class="emp-panel__acciones">
+                <span class="badge badge--role">Rol: Empleado</span>
+                <button type="button" class="btn btn--ghost" id="btn-actualizar" title="Volver a consultar el stock">Actualizar</button>
+                <a href="{% url 'empleado_incidentes' %}" class="btn btn--secondary">Reportar incidente</a>
+                <a href="#modal-salida" class="btn btn--primary" data-action="salida-nueva">+ Registrar salida</a>
+            </div>
+        </header>
+
+        <!-- ===================== FILTROS =====================
+             Se aplican al momento, sin botón. Los catálogos se
+             reemplazan con los del servidor al cargar. -->
+        <form class="toolbar" id="filter-form" role="search" aria-label="Filtrar productos" onsubmit="return false;">
+            <input type="search" name="q" id="search-input" class="toolbar__search" placeholder="Buscar por SKU, nombre o marca…" aria-label="Buscar productos" autocomplete="off">
+
+            <select name="especie" id="select-especie" class="toolbar__select" aria-label="Filtrar por especie">
+                <option value="">Todas las especies</option>
+                <option value="Perro">Perro</option>
+                <option value="Gato">Gato</option>
+                <option value="Multiespecie">Multiespecie</option>
+            </select>
+
+            <select name="categoria" id="select-categoria" class="toolbar__select" aria-label="Filtrar por categoría">
+                <option value="">Todas las categorías</option>
+                <option value="Alimento Seco">Alimento Seco</option>
+                <option value="Alimento Humedo">Alimento Húmedo</option>
+                <option value="Accesorios">Accesorios</option>
+                <option value="Higiene y Limpieza">Higiene y Limpieza</option>
+            </select>
+
+            <select name="marca" id="select-marca" class="toolbar__select" aria-label="Filtrar por marca">
+                <option value="">Todas las marcas</option>
+                <option value="Kong">Kong</option>
+                <option value="Nupec">Nupec</option>
+                <option value="Royal Canin">Royal Canin</option>
+                <option value="Whiskas">Whiskas</option>
+            </select>
+
+            <button type="button" class="btn btn--ghost btn--small" id="btn-limpiar-filtros" hidden>Limpiar filtros</button>
+        </form>
+
+        <!-- Filtro rápido por nivel de stock (usa el stock mínimo de cada producto) -->
+        <div class="stock-filters" role="group" aria-label="Filtrar por nivel de stock">
+            <button type="button" class="stock-filter is-active" data-stock-filter="todos" aria-pressed="true">
+                Todos <span class="stock-filter__count" data-count="todos">0</span>
+            </button>
+            <button type="button" class="stock-filter" data-stock-filter="disponible" aria-pressed="false">
+                <span class="punto punto--disponible" aria-hidden="true"></span>
+                Disponible <span class="stock-filter__count" data-count="disponible">0</span>
+            </button>
+            <button type="button" class="stock-filter" data-stock-filter="bajo" aria-pressed="false">
+                <span class="punto punto--bajo" aria-hidden="true"></span>
+                Stock bajo <span class="stock-filter__count" data-count="bajo">0</span>
+            </button>
+            <button type="button" class="stock-filter" data-stock-filter="agotado" aria-pressed="false">
+                <span class="punto punto--agotado" aria-hidden="true"></span>
+                Agotado <span class="stock-filter__count" data-count="agotado">0</span>
+            </button>
+        </div>
+
+        <!-- ===================== TABLA DE INVENTARIO =====================
+             Solo lectura: el stock sube con las órdenes recibidas y baja con
+             las salidas. No hay suma ni resta manual. Las filas las dibuja el JS. -->
+        <div class="table-wrapper">
+            <table class="data-table" id="inventory-table">
+                <caption class="sr-only">Inventario de productos</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">SKU</th>
+                        <th scope="col">Producto</th>
+                        <th scope="col">Especie</th>
+                        <th scope="col">Categoría</th>
+                        <th scope="col">Marca</th>
+                        <th scope="col" class="num">Precio</th>
+                        <th scope="col" class="num">Stock</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" class="data-table__actions-col">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="inventory-tbody"></tbody>
+            </table>
+            <p class="data-table__empty" id="tabla-vacia" hidden>No hay productos que coincidan con los filtros.</p>
+        </div>
+
+        <footer class="emp-panel__footer">
+            <span id="result-count">Cargando productos…</span>
+            <div class="pagination" id="pagination-container"></div>
+        </footer>
+    </main>
+
+    <!-- ===================== MODALES ===================== -->
+
+    <!-- MODAL: Registrar salida (venta, merma o uso interno) -->
+    <div class="modal modal--small" id="modal-salida" role="dialog" aria-modal="true" aria-labelledby="titulo-salida">
+        <a href="#emp-panel" class="modal__overlay" aria-label="Cerrar"></a>
+        <div class="modal__content">
+            <header class="modal__header">
+                <h2 id="titulo-salida">Registrar salida</h2>
+                <a href="#emp-panel" class="modal__close" aria-label="Cerrar">×</a>
+            </header>
+
+            <!-- novalidate: las validaciones y mensajes los maneja inventario-empleado.js -->
+            <form class="form" id="form-salida" action="#" method="POST" novalidate>
+                {% csrf_token %}
+                <p class="form__error form__error--general" data-error-for="general" aria-live="polite"></p>
+
+                <div class="form__grid">
+                    <div class="form__group form__group--full">
+                        <label for="salida-producto">Producto</label>
+                        <select id="salida-producto" name="id_producto" required>
+                            <option value="">Seleccionar…</option>
+                        </select>
+                        <small class="form__error" data-error-for="id_producto" aria-live="polite"></small>
+                        <p class="salida-disponible" id="salida-disponible" aria-live="polite">Elige un producto para ver su stock.</p>
+                    </div>
+
+                    <div class="form__group">
+                        <label for="salida-tipo">Tipo de salida</label>
+                        <select id="salida-tipo" name="tipo_movimiento" required>
+                            <option value="Venta">Venta</option>
+                            <option value="Merma">Merma</option>
+                            <option value="Uso Interno">Uso interno</option>
+                        </select>
+                        <small class="form__error" data-error-for="tipo_movimiento" aria-live="polite"></small>
+                    </div>
+                    <div class="form__group">
+                        <label for="salida-cantidad">Cantidad</label>
+                        <input type="number" id="salida-cantidad" name="cantidad" min="1" step="1" value="1" inputmode="numeric" required>
+                        <small class="form__error" data-error-for="cantidad" aria-live="polite"></small>
+                    </div>
+
+                    <div class="form__group form__group--full">
+                        <label for="salida-nota">Observaciones <span class="form__optional" id="salida-nota-etiqueta">(opcional)</span></label>
+                        <input type="text" id="salida-nota" name="observaciones" maxlength="255" placeholder="Ej. Empaque roto">
+                        <small class="form__error" data-error-for="observaciones" aria-live="polite"></small>
+                    </div>
+                </div>
+
+                <!-- Resumen de la salida: total de la venta y stock que quedará -->
+                <dl class="salida-resumen" id="salida-resumen" hidden>
+                    <div id="salida-resumen-total"><dt>Total de la venta</dt><dd id="salida-total">—</dd></div>
+                    <div><dt>Stock después de la salida</dt><dd id="salida-restante">—</dd></div>
+                </dl>
+
+                <p class="notice salida-aviso">
+                    La salida se registra con tu usuario y la fecha actual. El sistema verifica que alcance el stock.
+                </p>
+
+                <footer class="modal__footer">
+                    <a href="#emp-panel" class="btn btn--ghost">Cancelar</a>
+                    <button type="submit" class="btn btn--primary" id="btn-registrar">Registrar salida</button>
+                </footer>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: Ver detalle del producto -->
+    <div class="modal" id="modal-ver" role="dialog" aria-modal="true" aria-labelledby="titulo-ver">
+        <a href="#emp-panel" class="modal__overlay" aria-label="Cerrar"></a>
+        <div class="modal__content">
+            <header class="modal__header">
+                <h2 id="titulo-ver">Detalle del producto</h2>
+                <a href="#emp-panel" class="modal__close" aria-label="Cerrar">×</a>
+            </header>
+
+            <div class="producto-cabecera">
+                <div>
+                    <p class="producto-cabecera__sku" id="ver-sku">—</p>
+                    <p class="producto-cabecera__nombre" id="ver-nombre">—</p>
+                </div>
+                <div class="producto-cabecera__stock">
+                    <span class="producto-cabecera__numero" id="ver-stock">—</span>
+                    <span class="producto-cabecera__etiqueta">piezas</span>
+                    <span id="ver-estado"></span>
+                </div>
+            </div>
+
+            <dl class="detail">
+                <div><dt>Descripción</dt><dd id="ver-desc">—</dd></div>
+                <div><dt>Precio al público</dt><dd id="ver-precio">—</dd></div>
+                <div><dt>Stock mínimo</dt><dd id="ver-minimo">—</dd></div>
+                <div><dt>Caducidad</dt><dd id="ver-caducidad">—</dd></div>
+                <div><dt>Especie</dt><dd id="ver-especie">—</dd></div>
+                <div><dt>Categoría</dt><dd id="ver-categoria">—</dd></div>
+                <div><dt>Marca</dt><dd id="ver-marca">—</dd></div>
+            </dl>
+
+            <footer class="modal__footer">
+                <a href="#emp-panel" class="btn btn--ghost">Cerrar</a>
+                <a href="#modal-salida" class="btn btn--primary" id="ver-btn-salida" data-action="salida">Registrar salida</a>
+            </footer>
+        </div>
+    </div>
+
+</body>
+</html>

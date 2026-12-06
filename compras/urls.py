@@ -37,6 +37,11 @@ urlpatterns = [
     ),
 
     path(
+        "ordenes/<int:id_orden>/editar/",
+        views.orden_editar,
+        name="orden_editar"
+    ),
+    path(
         "ordenes/<int:id_orden>/recibir/",
         views.orden_recibir,
         name="orden_recibir"

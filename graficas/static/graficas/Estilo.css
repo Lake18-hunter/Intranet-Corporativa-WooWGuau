@@ -1,0 +1,119 @@
+body {
+    background-color: #f3f5f8;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: #2d3748;
+}
+
+.contenedor-principal {
+    max-width: 1340px;
+    margin: 0 auto;
+}
+
+.encabezado-gerente {
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    color: #ffffff;
+    padding: 22px 28px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(30, 41, 59, 0.12);
+}
+
+.encabezado-admin {
+    background: linear-gradient(135deg, #1f3a52 0%, #2b5876 100%);
+    color: #ffffff;
+    padding: 22px 28px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(31, 58, 82, 0.12);
+}
+
+.caja-kpi {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-left: 5px solid #3b82f6;
+    border-radius: 10px;
+    padding: 18px 20px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+}
+
+.caja-kpi.verde { border-left-color: #10b981; }
+.caja-kpi.amarillo { border-left-color: #f59e0b; }
+.caja-kpi.rojo { border-left-color: #ef4444; }
+.caja-kpi.morado { border-left-color: #9263f1; }
+
+.caja-kpi span {
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #64748b;
+    font-weight: 600;
+    display: block;
+}
+
+.caja-kpi h4 {
+    margin: 6px 0 0 0;
+    font-weight: 700;
+    font-size: 1.6rem;
+    color: #1e293b;
+}
+
+.contenedor-grafica {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 22px 24px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.contenedor-grafica h6 {
+    color: #1e293b;
+    font-weight: 700;
+    font-size: 1.02rem;
+    margin-bottom: 4px;
+    text-align: center;
+}
+
+.subtitulo-grafica {
+    font-size: 0.84rem;
+    color: #64748b;
+    text-align: center;
+    margin-bottom: 16px;
+}
+
+.caja-canvas {
+    position: relative;
+    height: 280px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.tarjeta-tabla {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 22px 24px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.tarjeta-tabla h6 {
+    color: #1e293b;
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+
+.tabla-detalle thead th {
+    background-color: #f8fafc;
+    color: #475569;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    border-bottom: 2px solid #e2e8f0;
+}
+
+.tabla-detalle tbody td {
+    font-size: 0.9rem;
+    vertical-align: middle;
+}

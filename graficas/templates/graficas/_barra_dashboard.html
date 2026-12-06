@@ -1,0 +1,12 @@
+{% comment %}
+  Barra superior de los dashboards de gráficas.
+  Uso: {% include "graficas/_barra_dashboard.html" with panel="panel_admin" %}
+{% endcomment %}
+<nav class="d-flex flex-wrap align-items-center gap-2 mb-3" aria-label="Navegación del panel">
+    <a href="{% url panel %}" class="btn btn-outline-secondary btn-sm">&larr; Volver al panel</a>
+    <span class="ms-auto text-muted small">{{ nombre|default:'' }}</span>
+    <form method="post" action="{% url 'logout' %}" class="m-0">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline-danger btn-sm">Cerrar sesión</button>
+    </form>
+</nav>

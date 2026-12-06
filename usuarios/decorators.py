@@ -2,6 +2,7 @@ from functools import wraps
 
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
 from .models import UsuarioSistema
@@ -70,7 +71,7 @@ def rol_requerido(*roles_permitidos):
                 return HttpResponseForbidden(
                     "<h1>Acceso denegado</h1>"
                     "<p>No tienes permiso para ver esta página.</p>"
-                    "<a href='javascript:history.back()'>Volver</a>"
+                    f"<a href='{reverse('inicio')}'>Ir a mi panel</a>"
                 )
 
             return vista(request, *args, **kwargs)

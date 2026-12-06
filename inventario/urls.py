@@ -33,6 +33,11 @@ urlpatterns = [
         views.corte_diario,
         name="corte_diario"
     ),
+    # Gerente
+    path("productos/crear/", views.producto_crear, name="producto_crear"),
+    path("productos/<int:id_producto>/precios/", views.producto_precios, name="producto_precios"),
+    path("productos/<int:id_producto>/ajuste/", views.producto_ajuste, name="producto_ajuste"),
+    path("cortes/", views.cortes_lista, name="cortes_lista"),
     path(
         "cortes/<int:id_corte>/revisar/",
         views.corte_revisar,

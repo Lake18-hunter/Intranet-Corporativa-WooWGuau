@@ -1,3 +1,6 @@
 .env
 *.pem
 __pycache__/
+
+# Certificados que descarga tunel_bd_windows.ps1
+certs/

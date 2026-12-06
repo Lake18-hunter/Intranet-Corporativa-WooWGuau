@@ -5,99 +5,83 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Panel de Administrador | Empleados</title>
-  <link rel="stylesheet" href="panel_admin.css">
-  <link rel="stylesheet" href="{% static 'usuarios/estilos.css' %}">
-    <script src="{% static 'usuarios/formulario.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'usuarios/admin-panel.css' %}">
+  <link rel="stylesheet" href="{% static 'usuarios/panel-extras.css' %}">
+  <!-- defer: el script se ejecuta cuando el HTML ya cargó -->
+  <script src="{% static 'usuarios/admin-panel.js' %}" defer></script>
 </head>
-<script src="panel_admin.js"></script>
-<body>
+<body data-pagina="admin-panel" data-usuario="{{ nombre|default:'' }}">
+
+  <!-- =====================================================
+       Campos alineados a la base de datos:
+         · expediente_empleados → datos del empleado
+         · usuarios_sistema     → cuenta de acceso (credenciales)
+       Decisión del equipo: edad, dirección, género, horarios y
+       departamento NO se incluyen porque no existen en la base.
+       ===================================================== -->
 
   <!-- ===================== PANEL PRINCIPAL ===================== -->
-  <main class="panel_admin" id="panel_admin">
+  <main class="admin-panel" id="admin-panel">
 
-    <header class="panel_admin__header">
+    <!-- Navegación entre paneles del rol -->
+    <nav class="panel-nav" aria-label="Paneles del administrador">
+      <a href="{% url 'panel_admin' %}" class="panel-nav__link panel-nav__link--current" aria-current="page">Empleados y credenciales</a>
+      <a href="{% url 'admin_reportes' %}" class="panel-nav__link">Reportes recibidos</a>
+      {% include "usuarios/_barra_sesion.html" with rol="admin" %}
+    </nav>
+
+    <header class="admin-panel__header">
       <div>
         <h1>Panel de Administrador</h1>
-        <p class="panel_admin__subtitle">Gestión de empleados · Acceso exclusivo para el rol <strong>Administrador</strong></p>
+        <p class="admin-panel__subtitle">Gestión de empleados y credenciales de acceso · Acceso exclusivo para el rol <strong>Administrador</strong></p>
       </div>
       <a href="#modal-crear" class="btn btn--primary">+ Nuevo empleado</a>
     </header>
 
     <!-- Barra de búsqueda y filtros -->
     <section class="toolbar" aria-label="Filtros">
-      <input type="search" id="buscar" class="toolbar__search" placeholder="Buscar por nombre, correo o puesto…" aria-label="Buscar empleados">
-      <select id="filtro-estado" class="toolbar__select" aria-label="Filtrar por estado">
-        <option value="">Todos los estados</option>
-        <option value="activo">Activo</option>
-        <option value="inactivo">Inactivo</option>
+      <input type="search" id="buscar" class="toolbar__search" placeholder="Buscar por nombre, número, correo o puesto…" aria-label="Buscar empleados">
+      <select id="filtro-estatus" class="toolbar__select" aria-label="Filtrar por estatus laboral">
+        <option value="">Activos e inactivos</option>
+        <option value="Activo">Activo</option>
+        <option value="Inactivo">Inactivo</option>
+        <option value="Baja Logica">Dados de baja</option>
+      </select>
+      <select id="filtro-cuenta" class="toolbar__select" aria-label="Filtrar por cuenta de acceso">
+        <option value="">Con y sin cuenta</option>
+        <option value="con">Con cuenta</option>
+        <option value="sin">Sin cuenta</option>
       </select>
     </section>
 
-    <!-- ===================== TABLA DE EMPLEADOS ===================== -->
+    <!-- ===================== TABLA DE EMPLEADOS =====================
+         Las filas de abajo son de ejemplo para la maqueta.
+         admin-panel.js las reemplaza con los datos reales.
+         Cada <tr> guarda el id_empleado en data-id. -->
     <div class="table-wrapper">
       <table class="data-table" id="tabla-empleados">
         <caption class="sr-only">Listado de empleados</caption>
         <thead>
           <tr>
-            <th scope="col">ID</th>
+            <th scope="col">Nº empleado</th>
             <th scope="col">Nombre</th>
-            <th scope="col">Correo</th>
             <th scope="col">Puesto</th>
-            <th scope="col">Departamento</th>
-            <th scope="col">Rol</th>
-            <th scope="col">Estado</th>
+            <th scope="col">Teléfono</th>
+            <th scope="col">Ingreso</th>
+            <th scope="col">Estatus</th>
+            <th scope="col">Cuenta de acceso</th>
             <th scope="col" class="data-table__actions-col">Acciones</th>
           </tr>
         </thead>
-        <tbody>
-          <tr>
-            <td data-label="ID">001</td>
-            <td data-label="Nombre">Susie Escobar</td>
-            <td data-label="Correo">susie.escobar@empresa.com</td>
-            <td data-label="Puesto">Gerente de TI</td>
-            <td data-label="Departamento">Tecnología</td>
-            <td data-label="Rol"><span class="badge badge--role">Administrador</span></td>
-            <td data-label="Estado"><span class="badge badge--active">Activo</span></td>
-            <td data-label="Acciones" class="data-table__actions">
-              <a href="#modal-ver" class="btn btn--small btn--ghost">Ver</a>
-              <a href="#modal-editar" class="btn btn--small btn--secondary">Editar</a>
-              <a href="#modal-eliminar" class="btn btn--small btn--danger">Eliminar</a>
-            </td>
-          </tr>
-          <tr>
-            <td data-label="ID">002</td>
-            <td data-label="Nombre">Carlos Ramírez</td>
-            <td data-label="Correo">carlos.ramirez@empresa.com</td>
-            <td data-label="Puesto">Desarrollador</td>
-            <td data-label="Departamento">Tecnología</td>
-            <td data-label="Rol"><span class="badge badge--role">Empleado</span></td>
-            <td data-label="Estado"><span class="badge badge--active">Activo</span></td>
-            <td data-label="Acciones" class="data-table__actions">
-              <a href="#modal-ver" class="btn btn--small btn--ghost">Ver</a>
-              <a href="#modal-editar" class="btn btn--small btn--secondary">Editar</a>
-              <a href="#modal-eliminar" class="btn btn--small btn--danger">Eliminar</a>
-            </td>
-          </tr>
-          <tr>
-            <td data-label="ID">003</td>
-            <td data-label="Nombre">Ana López</td>
-            <td data-label="Correo">ana.lopez@empresa.com</td>
-            <td data-label="Puesto">Analista de RR. HH.</td>
-            <td data-label="Departamento">Recursos Humanos</td>
-            <td data-label="Rol"><span class="badge badge--role">Empleado</span></td>
-            <td data-label="Estado"><span class="badge badge--inactive">Inactivo</span></td>
-            <td data-label="Acciones" class="data-table__actions">
-              <a href="#modal-ver" class="btn btn--small btn--ghost">Ver</a>
-              <a href="#modal-editar" class="btn btn--small btn--secondary">Editar</a>
-              <a href="#modal-eliminar" class="btn btn--small btn--danger">Eliminar</a>
-            </td>
-          </tr>
-        </tbody>
+        <tbody id="tbody-empleados">
+        <!-- Las filas se generan desde JavaScript. -->
+      </tbody>
       </table>
+      <p class="data-table__empty" id="tabla-vacia" hidden>No hay empleados que coincidan con la búsqueda.</p>
     </div>
 
-    <footer class="panel_admin__footer">
-      <span>Mostrando 3 de 3 empleados</span>
+    <footer class="admin-panel__footer">
+      <span id="contador-empleados">Mostrando 4 de 4 empleados</span>
       <nav class="pagination" aria-label="Paginación">
         <a href="#" class="pagination__link pagination__link--disabled">‹ Anterior</a>
         <a href="#" class="pagination__link pagination__link--current">1</a>
@@ -109,116 +93,221 @@
   <!-- ===================== MODALES (OCULTOS) =====================
        Se muestran con :target (sin JavaScript). Para cerrarlos,
        el enlace apunta a "#admin-panel". Con JS se puede cambiar
-       a la clase .is-open sin tocar el CSS (ver documentación). -->
+       a la clase .is-open sin tocar el CSS.
+       Cada campo tiene debajo un <small data-error-for="..."> donde
+       el JS escribe el error que devuelva el servidor. -->
 
-  <!-- MODAL: Crear empleado -->
+  <!-- MODAL: Crear empleado / asignar cuenta -->
   <div class="modal" id="modal-crear" role="dialog" aria-modal="true" aria-labelledby="titulo-crear">
-    <a href="#panel_admin" class="modal__overlay" aria-label="Cerrar"></a>
+    <a href="#admin-panel" class="modal__overlay" aria-label="Cerrar"></a>
     <div class="modal__content">
       <header class="modal__header">
         <h2 id="titulo-crear">Nuevo empleado</h2>
-        <a href="#panel_admin" class="modal__close" aria-label="Cerrar">×</a>
+        <a href="#admin-panel" class="modal__close" aria-label="Cerrar">×</a>
       </header>
-      <form class="form" id="form-crear" action="#" method="post">
-        <div class="form__grid">
-          <div class="form__group">
-            <label for="crear-nombre">Nombre completo</label>
-            <input type="text" id="crear-nombre" name="nombre" required>
-          </div>
-          <div class="form__group">
-            <label for="crear-correo">Correo electrónico</label>
-            <input type="email" id="crear-correo" name="correo" required>
-          </div>
-          <div class="form__group">
-            <label for="crear-puesto">Puesto</label>
-            <input type="text" id="crear-puesto" name="puesto" required>
-          </div>
-          <div class="form__group">
-            <label for="crear-depto">Departamento</label>
-            <select id="crear-depto" name="departamento" required>
-              <option value="">Seleccionar…</option>
-              <option>Tecnología</option>
-              <option>Recursos Humanos</option>
-              <option>Finanzas</option>
-              <option>Operaciones</option>
-            </select>
-          </div>
-          <div class="form__group">
-            <label for="crear-rol">Rol</label>
-            <select id="crear-rol" name="rol" required>
-              <option value="empleado">Empleado</option>
-              <option value="administrador">Administrador</option>
-            </select>
-          </div>
-          <div class="form__group">
-            <label for="crear-estado">Estado</label>
-            <select id="crear-estado" name="estado">
-              <option value="activo">Activo</option>
-              <option value="inactivo">Inactivo</option>
-            </select>
-          </div>
-          <div class="form__group form__group--full">
-            <label for="crear-password">Contraseña temporal</label>
-            <input type="password" id="crear-password" name="password" required minlength="8">
-          </div>
+      <form class="form" id="form-crear" action="#" method="post" novalidate>
+        <p class="form__error form__error--general" data-error-for="general" aria-live="polite"></p>
+
+        <!-- El gerente solo da de alta el expediente; el administrador crea las credenciales -->
+        <div class="form__group form__group--full">
+          <label for="crear-expediente">Expediente del empleado</label>
+          <select id="crear-expediente" name="id_empleado">
+            <option value="">Crear empleado nuevo</option>
+            <option value="3">EMP-003 · Ana López Torres · sin cuenta de acceso</option>
+          </select>
+          <p class="form__hint">Si el gerente ya registró al empleado, selecciónalo para asignarle su cuenta en lugar de duplicarlo.</p>
         </div>
+
+        <fieldset class="form__section" id="crear-seccion-empleado">
+          <legend>Datos del empleado</legend>
+          <div class="form__grid">
+            <div class="form__group">
+              <label for="crear-numero">Número de empleado</label>
+              <input type="text" id="crear-numero" name="numero_empleado" maxlength="15" pattern="[A-Za-z0-9\-]+" placeholder="EMP-005" required>
+              <small class="form__error" data-error-for="numero_empleado" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="crear-puesto">Puesto</label>
+              <input type="text" id="crear-puesto" name="puesto_trabajo" maxlength="50" required>
+              <small class="form__error" data-error-for="puesto_trabajo" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="crear-nombre">Nombre(s)</label>
+              <input type="text" id="crear-nombre" name="nombre_empleado" maxlength="50" autocomplete="given-name" required>
+              <small class="form__error" data-error-for="nombre_empleado" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="crear-paterno">Apellido paterno</label>
+              <input type="text" id="crear-paterno" name="apellido_paterno" maxlength="50" required>
+              <small class="form__error" data-error-for="apellido_paterno" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="crear-materno">Apellido materno <span class="form__optional">(opcional)</span></label>
+              <input type="text" id="crear-materno" name="apellido_materno" maxlength="50">
+              <small class="form__error" data-error-for="apellido_materno" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="crear-telefono">Teléfono <span class="form__optional">(opcional)</span></label>
+              <input type="tel" id="crear-telefono" name="telefono_contacto" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="10 dígitos" title="10 dígitos, sin espacios">
+              <small class="form__error" data-error-for="telefono_contacto" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="crear-ingreso">Fecha de ingreso</label>
+              <input type="date" id="crear-ingreso" name="fecha_ingreso" min="1990-01-01" required>
+              <small class="form__error" data-error-for="fecha_ingreso" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="crear-estatus">Estatus laboral</label>
+              <select id="crear-estatus" name="estatus_laboral">
+                <option value="Activo">Activo</option>
+                <option value="Inactivo">Inactivo</option>
+              </select>
+              <small class="form__error" data-error-for="estatus_laboral" aria-live="polite"></small>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="form__section">
+          <legend>Cuenta de acceso</legend>
+          <div class="form__grid">
+            <div class="form__group">
+              <label for="crear-usuario">Nombre de usuario</label>
+              <input type="text" id="crear-usuario" name="nombre_usuario" maxlength="50" autocomplete="off" required>
+              <small class="form__error" data-error-for="nombre_usuario" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="crear-correo">Correo electrónico</label>
+              <input type="email" id="crear-correo" name="correo" maxlength="100" autocomplete="off" required>
+              <small class="form__error" data-error-for="correo" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="crear-rol">Rol</label>
+              <select id="crear-rol" name="rol" required>
+                <option value="Empleado">Empleado</option>
+                <option value="Gerente">Gerente</option>
+                <option value="Administrador" disabled>Administrador (no asignable)</option>
+              </select>
+              <small class="form__error" data-error-for="rol" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="crear-password">Contraseña temporal</label>
+              <input type="password" id="crear-password" name="contrasena" minlength="8" autocomplete="new-password" required>
+              <small class="form__error" data-error-for="contrasena" aria-live="polite"></small>
+            </div>
+          </div>
+          <p class="form__hint">Comparte la contraseña temporal con el empleado por un medio seguro.</p>
+        </fieldset>
+
         <footer class="modal__footer">
-          <a href="#panel_admin" class="btn btn--ghost">Cancelar</a>
+          <a href="#admin-panel" class="btn btn--ghost">Cancelar</a>
           <button type="submit" class="btn btn--primary">Guardar</button>
         </footer>
       </form>
     </div>
   </div>
 
-  <!-- MODAL: Editar empleado -->
+  <!-- MODAL: Editar empleado y su cuenta -->
   <div class="modal" id="modal-editar" role="dialog" aria-modal="true" aria-labelledby="titulo-editar">
-    <a href="#panel_admin" class="modal__overlay" aria-label="Cerrar"></a>
+    <a href="#admin-panel" class="modal__overlay" aria-label="Cerrar"></a>
     <div class="modal__content">
       <header class="modal__header">
         <h2 id="titulo-editar">Editar empleado</h2>
-        <a href="#panel_admin" class="modal__close" aria-label="Cerrar">×</a>
+        <a href="#admin-panel" class="modal__close" aria-label="Cerrar">×</a>
       </header>
-      <form class="form" id="form-editar" action="#" method="post">
-        <input type="hidden" id="editar-id" name="id">
-        <div class="form__grid">
-          <div class="form__group">
-            <label for="editar-nombre">Nombre completo</label>
-            <input type="text" id="editar-nombre" name="nombre" required>
+      <form class="form" id="form-editar" action="#" method="post" novalidate>
+        <input type="hidden" id="editar-id" name="id_empleado">
+        <p class="form__error form__error--general" data-error-for="general" aria-live="polite"></p>
+
+        <fieldset class="form__section">
+          <legend>Datos del empleado</legend>
+          <div class="form__grid">
+            <div class="form__group">
+              <label for="editar-numero">Número de empleado</label>
+              <input type="text" id="editar-numero" name="numero_empleado" maxlength="15" pattern="[A-Za-z0-9\-]+" required>
+              <small class="form__error" data-error-for="numero_empleado" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="editar-puesto">Puesto</label>
+              <input type="text" id="editar-puesto" name="puesto_trabajo" maxlength="50" required>
+              <small class="form__error" data-error-for="puesto_trabajo" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="editar-nombre">Nombre(s)</label>
+              <input type="text" id="editar-nombre" name="nombre_empleado" maxlength="50" required>
+              <small class="form__error" data-error-for="nombre_empleado" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="editar-paterno">Apellido paterno</label>
+              <input type="text" id="editar-paterno" name="apellido_paterno" maxlength="50" required>
+              <small class="form__error" data-error-for="apellido_paterno" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="editar-materno">Apellido materno <span class="form__optional">(opcional)</span></label>
+              <input type="text" id="editar-materno" name="apellido_materno" maxlength="50">
+              <small class="form__error" data-error-for="apellido_materno" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="editar-telefono">Teléfono <span class="form__optional">(opcional)</span></label>
+              <input type="tel" id="editar-telefono" name="telefono_contacto" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" title="10 dígitos, sin espacios">
+              <small class="form__error" data-error-for="telefono_contacto" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="editar-ingreso">Fecha de ingreso</label>
+              <input type="date" id="editar-ingreso" name="fecha_ingreso" min="1990-01-01" required>
+              <small class="form__error" data-error-for="fecha_ingreso" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="editar-estatus">Estatus laboral</label>
+              <select id="editar-estatus" name="estatus_laboral">
+                <option value="Activo">Activo</option>
+                <option value="Inactivo">Inactivo</option>
+              </select>
+              <small class="form__error" data-error-for="estatus_laboral" aria-live="polite"></small>
+            </div>
           </div>
-          <div class="form__group">
-            <label for="editar-correo">Correo electrónico</label>
-            <input type="email" id="editar-correo" name="correo" required>
+        </fieldset>
+
+        <!-- Si el empleado no tiene cuenta, el JS cambia el texto de la leyenda
+             a "Crear cuenta de acceso" y vuelve obligatoria la contraseña. -->
+        <fieldset class="form__section" id="editar-seccion-cuenta">
+          <legend id="editar-leyenda-cuenta">Cuenta de acceso</legend>
+          <div class="form__grid">
+            <div class="form__group">
+              <label for="editar-usuario">Nombre de usuario</label>
+              <input type="text" id="editar-usuario" name="nombre_usuario" maxlength="50" autocomplete="off" required>
+              <small class="form__error" data-error-for="nombre_usuario" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="editar-correo">Correo electrónico</label>
+              <input type="email" id="editar-correo" name="correo" maxlength="100" autocomplete="off" required>
+              <small class="form__error" data-error-for="correo" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="editar-rol">Rol</label>
+              <select id="editar-rol" name="rol" required>
+                <option value="Empleado">Empleado</option>
+                <option value="Gerente">Gerente</option>
+                <option value="Administrador" disabled>Administrador (no asignable)</option>
+              </select>
+              <small class="form__error" data-error-for="rol" aria-live="polite"></small>
+            </div>
+            <div class="form__group">
+              <label for="editar-password">Nueva contraseña <span class="form__optional">(opcional)</span></label>
+              <input type="password" id="editar-password" name="contrasena" minlength="8" autocomplete="new-password">
+              <small class="form__error" data-error-for="contrasena" aria-live="polite"></small>
+            </div>
+            <div class="form__group form__group--full">
+              <label class="form__check" for="editar-cuenta-activa">
+                <input type="checkbox" id="editar-cuenta-activa" name="estatus_cuenta" value="1" checked>
+                La cuenta está activa (el empleado puede iniciar sesión)
+              </label>
+            </div>
           </div>
-          <div class="form__group">
-            <label for="editar-puesto">Puesto</label>
-            <input type="text" id="editar-puesto" name="puesto" required>
-          </div>
-          <div class="form__group">
-            <label for="editar-depto">Departamento</label>
-            <select id="editar-depto" name="departamento" required>
-              <option>Tecnología</option>
-              <option>Recursos Humanos</option>
-              <option>Finanzas</option>
-              <option>Operaciones</option>
-            </select>
-          </div>
-          <div class="form__group">
-            <label for="editar-rol">Rol</label>
-            <select id="editar-rol" name="rol" required>
-              <option value="empleado">Empleado</option>
-              <option value="administrador">Administrador</option>
-            </select>
-          </div>
-          <div class="form__group">
-            <label for="editar-estado">Estado</label>
-            <select id="editar-estado" name="estado">
-              <option value="activo">Activo</option>
-              <option value="inactivo">Inactivo</option>
-            </select>
-          </div>
-        </div>
+          <p class="form__hint">Deja la contraseña vacía para conservar la actual.</p>
+        </fieldset>
+
         <footer class="modal__footer">
-          <a href="#panel_admin" class="btn btn--ghost">Cancelar</a>
+          <a href="#admin-panel" class="btn btn--ghost">Cancelar</a>
           <button type="submit" class="btn btn--primary">Guardar cambios</button>
         </footer>
       </form>
@@ -227,44 +316,56 @@
 
   <!-- MODAL: Ver detalle -->
   <div class="modal" id="modal-ver" role="dialog" aria-modal="true" aria-labelledby="titulo-ver">
-    <a href="#panel_admin" class="modal__overlay" aria-label="Cerrar"></a>
+    <a href="#admin-panel" class="modal__overlay" aria-label="Cerrar"></a>
     <div class="modal__content">
       <header class="modal__header">
         <h2 id="titulo-ver">Detalle del empleado</h2>
-        <a href="#panel_admin" class="modal__close" aria-label="Cerrar">×</a>
+        <a href="#admin-panel" class="modal__close" aria-label="Cerrar">×</a>
       </header>
+
+      <h3 class="detail__title">Datos del empleado</h3>
       <dl class="detail">
-        <div><dt>ID</dt><dd id="ver-id">—</dd></div>
+        <div><dt>Número de empleado</dt><dd id="ver-numero">—</dd></div>
         <div><dt>Nombre</dt><dd id="ver-nombre">—</dd></div>
-        <div><dt>Correo</dt><dd id="ver-correo">—</dd></div>
         <div><dt>Puesto</dt><dd id="ver-puesto">—</dd></div>
-        <div><dt>Departamento</dt><dd id="ver-depto">—</dd></div>
-        <div><dt>Rol</dt><dd id="ver-rol">—</dd></div>
-        <div><dt>Estado</dt><dd id="ver-estado">—</dd></div>
+        <div><dt>Teléfono</dt><dd id="ver-telefono">—</dd></div>
+        <div><dt>Fecha de ingreso</dt><dd id="ver-ingreso">—</dd></div>
+        <div><dt>Estatus laboral</dt><dd id="ver-estatus">—</dd></div>
       </dl>
+
+      <h3 class="detail__title">Cuenta de acceso</h3>
+      <dl class="detail">
+        <div><dt>Nombre de usuario</dt><dd id="ver-usuario">—</dd></div>
+        <div><dt>Correo</dt><dd id="ver-correo">—</dd></div>
+        <div><dt>Rol</dt><dd id="ver-rol">—</dd></div>
+        <div><dt>Estado de la cuenta</dt><dd id="ver-cuenta-estado">—</dd></div>
+      </dl>
+
       <footer class="modal__footer">
-        <a href="#panel_admin" class="btn btn--primary">Cerrar</a>
+        <a href="#admin-panel" class="btn btn--primary">Cerrar</a>
       </footer>
     </div>
   </div>
 
-  <!-- MODAL: Confirmar eliminación -->
-  <div class="modal modal--small" id="modal-eliminar" role="alertdialog" aria-modal="true" aria-labelledby="titulo-eliminar">
-    <a href="#panel_admin" class="modal__overlay" aria-label="Cerrar"></a>
+  <!-- MODAL: Confirmar baja (baja lógica: no borra el registro) -->
+  <div class="modal modal--small" id="modal-baja" role="alertdialog" aria-modal="true" aria-labelledby="titulo-baja" aria-describedby="texto-baja">
+    <a href="#admin-panel" class="modal__overlay" aria-label="Cerrar"></a>
     <div class="modal__content">
       <header class="modal__header">
-        <h2 id="titulo-eliminar">Eliminar empleado</h2>
-        <a href="#panel_admin" class="modal__close" aria-label="Cerrar">×</a>
+        <h2 id="titulo-baja">Dar de baja al empleado</h2>
+        <a href="#admin-panel" class="modal__close" aria-label="Cerrar">×</a>
       </header>
-      <p class="modal__text">
-        ¿Seguro que deseas eliminar a <strong id="eliminar-nombre">este empleado</strong>?
-        Esta acción no se puede deshacer.
+      <p class="modal__text" id="texto-baja">
+        ¿Seguro que deseas dar de baja a <strong id="baja-nombre">este empleado</strong>?
+        Su expediente se conservará con estatus <em>Baja</em> y su cuenta de acceso se desactivará,
+        por lo que ya no podrá iniciar sesión.
       </p>
-      <form id="form-eliminar" action="#" method="post">
-        <input type="hidden" id="eliminar-id" name="id">
+      <form id="form-baja" action="#" method="post">
+        <input type="hidden" id="baja-id" name="id_empleado">
+        <p class="form__error form__error--general" data-error-for="general" aria-live="polite"></p>
         <footer class="modal__footer">
-          <a href="#panel_admin" class="btn btn--ghost">Cancelar</a>
-          <button type="submit" class="btn btn--danger-solid">Sí, eliminar</button>
+          <a href="#admin-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--danger-solid">Sí, dar de baja</button>
         </footer>
       </form>
     </div>

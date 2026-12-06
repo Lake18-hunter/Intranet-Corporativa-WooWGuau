@@ -1,3 +1,697 @@
-<h1>Panel del gerente (provisional)</h1>
-<p>Sesión de {{ nombre }}</p>
-<a href="{% url 'logout' %}">Cerrar sesión</a>
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel de Gerente | Personal</title>
+  <link rel="stylesheet" href="{% static 'usuarios/gerente-panel.css' %}">
+  <link rel="stylesheet" href="{% static 'usuarios/panel-extras.css' %}">
+</head>
+<body data-pagina="gerente-personal" data-usuario="{{ nombre|default:'' }}">
+
+  <!-- ===================== PANEL PRINCIPAL ===================== -->
+  <main class="mgr-panel" id="mgr-panel">
+
+    <!-- Navegación entre paneles del rol -->
+    <nav class="panel-nav" aria-label="Paneles del gerente">
+      <a href="{% url 'panel_gerente' %}" class="panel-nav__link panel-nav__link--current" aria-current="page">Personal</a>
+      <a href="{% url 'gerente_compras' %}" class="panel-nav__link">Compras e inventario</a>
+      <a href="{% url 'gerente_reporte' %}" class="panel-nav__link">Reporte al administrador</a>
+      {% include "usuarios/_barra_sesion.html" with rol="gerente" %}
+    </nav>
+
+    <header class="mgr-panel__header">
+      <div>
+        <h1>Gestión de personal</h1>
+        <p class="mgr-panel__subtitle">Alta de empleados, horarios, asistencia e incidencias · Acceso para el rol <strong>Gerente</strong></p>
+      </div>
+      <span class="badge badge--role">Rol: Gerente</span>
+    </header>
+
+    <!-- ===================== PESTAÑAS (solo CSS) ===================== -->
+    <div class="tabs">
+      <input type="radio" name="tab-personal" id="tab-empleados" class="tabs__radio" checked>
+      <input type="radio" name="tab-personal" id="tab-horarios" class="tabs__radio">
+      <input type="radio" name="tab-personal" id="tab-asistencia" class="tabs__radio">
+      <input type="radio" name="tab-personal" id="tab-incidencias" class="tabs__radio">
+
+      <div class="tabs__nav" role="tablist" aria-label="Secciones de personal">
+        <label for="tab-empleados" class="tabs__label">Empleados</label>
+        <label for="tab-horarios" class="tabs__label">Horarios</label>
+        <label for="tab-asistencia" class="tabs__label">Asistencia</label>
+        <label for="tab-incidencias" class="tabs__label">Incidencias</label>
+      </div>
+
+      <div class="tabs__panels">
+
+        <!-- ============ 1. EMPLEADOS ============ -->
+        <section class="tabs__panel" id="seccion-empleados" aria-label="Empleados">
+          <div class="section-head">
+            <div>
+              <h2>Expedientes de empleados</h2>
+              <p>Puedes dar de alta expedientes y marcar a un empleado como activo o inactivo. La baja definitiva corresponde al administrador.</p>
+            </div>
+            <a href="#modal-emp-crear" class="btn btn--primary">+ Nuevo empleado</a>
+          </div>
+
+          <p class="notice">
+            El alta crea solo el <strong>expediente</strong>. El empleado no podrá iniciar sesión hasta que el administrador
+            le cree sus credenciales de acceso.
+          </p>
+
+          <section class="toolbar" aria-label="Filtros de empleados">
+            <input type="search" id="buscar-empleado" class="toolbar__search" placeholder="Buscar por nombre, número, correo o puesto…" aria-label="Buscar empleados">
+            <select id="filtro-acceso" class="toolbar__select" aria-label="Filtrar por acceso">
+              <option value="">Todos</option>
+              <option value="con">Con credenciales</option>
+              <option value="sin">Sin credenciales</option>
+            </select>
+          </section>
+
+          <div class="table-wrapper">
+            <table class="data-table" id="tabla-empleados">
+              <caption class="sr-only">Listado de empleados</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Número</th>
+                  <th scope="col">Nombre</th>
+                  <th scope="col">Correo</th>
+                  <th scope="col">Puesto</th>
+                  <th scope="col">Ingreso</th>
+                  <th scope="col">Acceso al sistema</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col" class="data-table__actions-col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="8">Cargando…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ============ 2. HORARIOS ============ -->
+        <section class="tabs__panel" id="seccion-horarios" aria-label="Horarios">
+          <div class="section-head">
+            <div>
+              <h2>Horario semanal y turnos</h2>
+              <p>Un renglón por empleado y día. Turno matutino 08:00–15:00 y vespertino 15:00–22:00. Si guardas un día que ya tenía horario, se actualiza.</p>
+            </div>
+            <a href="#modal-hor-crear" class="btn btn--primary">+ Nuevo horario</a>
+          </div>
+
+          <section class="toolbar" aria-label="Filtros de horarios">
+            <select id="filtro-turno" class="toolbar__select" aria-label="Filtrar por turno">
+              <option value="">Todos los turnos</option>
+              <option value="Matutino">Matutino</option>
+              <option value="Vespertino">Vespertino</option>
+              <option value="Completo">Completo</option>
+            </select>
+            <select id="filtro-dia" class="toolbar__select" aria-label="Filtrar por día">
+              <option value="">Todos los días</option>
+              <option value="Lunes">Lunes</option>
+              <option value="Martes">Martes</option>
+              <option value="Miercoles">Miércoles</option>
+              <option value="Jueves">Jueves</option>
+              <option value="Viernes">Viernes</option>
+              <option value="Sabado">Sábado</option>
+              <option value="Domingo">Domingo</option>
+            </select>
+          </section>
+
+          <div class="table-wrapper">
+            <table class="data-table" id="tabla-horarios">
+              <caption class="sr-only">Horarios de los empleados</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Empleado</th>
+                  <th scope="col">Día</th>
+                  <th scope="col">Turno</th>
+                  <th scope="col">Entrada</th>
+                  <th scope="col">Salida</th>
+                  <th scope="col" class="data-table__actions-col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="6">Cargando…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ============ 3. ASISTENCIA ============ -->
+        <section class="tabs__panel" id="seccion-asistencia" aria-label="Asistencia">
+          <div class="section-head">
+            <div>
+              <h2>Registro de asistencia</h2>
+              <p>Entradas, salidas, retardos, faltas y permisos. Un registro por empleado y día.</p>
+            </div>
+            <a href="#modal-asi-crear" class="btn btn--primary">+ Registrar asistencia</a>
+          </div>
+
+          <section class="toolbar" aria-label="Filtros de asistencia">
+            <input type="date" id="filtro-fecha-asistencia" class="toolbar__select" aria-label="Filtrar por fecha">
+            <select id="filtro-empleado-asistencia" class="toolbar__select" aria-label="Filtrar por empleado">
+              <option value="">Todos los empleados</option>
+            </select>
+            <select id="filtro-estatus-asistencia" class="toolbar__select" aria-label="Filtrar por estatus">
+              <option value="">Todos los estatus</option>
+              <option value="Asistio">Asistió</option>
+              <option value="Retardo">Retardo</option>
+              <option value="Falta">Falta</option>
+              <option value="Permiso">Permiso</option>
+            </select>
+          </section>
+
+          <div class="table-wrapper">
+            <table class="data-table" id="tabla-asistencia">
+              <caption class="sr-only">Registro de asistencia</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Empleado</th>
+                  <th scope="col">Entrada</th>
+                  <th scope="col">Salida</th>
+                  <th scope="col">Estatus</th>
+                  <th scope="col">Observaciones</th>
+                  <th scope="col" class="data-table__actions-col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="7">Cargando…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ============ 4. INCIDENCIAS LABORALES ============ -->
+        <section class="tabs__panel" id="seccion-incidencias" aria-label="Incidencias laborales">
+          <div class="section-head">
+            <div>
+              <h2>Incidencias laborales</h2>
+              <p>Incapacidades, desaprobaciones, accidentes, temas de conducta y otras situaciones del personal.</p>
+            </div>
+            <a href="#modal-inc-crear" class="btn btn--primary">+ Nueva incidencia</a>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="data-table" id="tabla-incidencias">
+              <caption class="sr-only">Incidencias laborales</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Empleado</th>
+                  <th scope="col">Tipo</th>
+                  <th scope="col">Descripción</th>
+                  <th scope="col">Estatus</th>
+                  <th scope="col">Registró</th>
+                  <th scope="col" class="data-table__actions-col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="7">Cargando…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+      </div><!-- /.tabs__panels -->
+    </div><!-- /.tabs -->
+
+    <footer class="mgr-panel__footer">
+      <span id="pie-personal">Gestión de personal</span>
+    </footer>
+  </main>
+
+  <!-- ===================== MODALES (OCULTOS) =====================
+       Se muestran con :target. Para cerrarlos, el enlace apunta a "#mgr-panel".
+       Los nombres de los campos son los que espera el backend (personal/views.py). -->
+
+  <!-- ---------- EMPLEADOS ---------- -->
+
+  <!-- MODAL: Alta de expediente (sin cuenta de acceso) -->
+  <div class="modal" id="modal-emp-crear" role="dialog" aria-modal="true" aria-labelledby="titulo-emp-crear">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-emp-crear">Nuevo empleado</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <form class="form" id="form-emp-crear" action="#" method="post">
+        {% csrf_token %}
+        <div class="form__grid">
+          <div class="form__group">
+            <label for="emp-nombre">Nombre(s)</label>
+            <input type="text" id="emp-nombre" name="nombre_empleado" maxlength="50" required>
+          </div>
+          <div class="form__group">
+            <label for="emp-paterno">Apellido paterno</label>
+            <input type="text" id="emp-paterno" name="apellido_paterno" maxlength="50" required>
+          </div>
+          <div class="form__group">
+            <label for="emp-materno">Apellido materno</label>
+            <input type="text" id="emp-materno" name="apellido_materno" maxlength="50">
+          </div>
+          <div class="form__group">
+            <label for="emp-telefono">Teléfono</label>
+            <input type="tel" id="emp-telefono" name="telefono_contacto" inputmode="numeric" pattern="[0-9 ]{10,14}" placeholder="10 dígitos">
+          </div>
+          <div class="form__group">
+            <label for="emp-puesto">Puesto</label>
+            <input type="text" id="emp-puesto" name="puesto_trabajo" maxlength="50" required placeholder="Ej. Cajero">
+          </div>
+          <div class="form__group">
+            <label for="emp-ingreso">Fecha de ingreso</label>
+            <input type="date" id="emp-ingreso" name="fecha_ingreso" required>
+          </div>
+        </div>
+        <p class="notice" style="margin-top:16px;">
+          El número de empleado (EMP-###) se asigna automáticamente. No se solicita correo ni contraseña:
+          el administrador creará las credenciales de acceso.
+        </p>
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--primary">Guardar expediente</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Ver empleado -->
+  <div class="modal" id="modal-emp-ver" role="dialog" aria-modal="true" aria-labelledby="titulo-emp-ver">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-emp-ver">Detalle del empleado</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <dl class="detail">
+        <div><dt>Número</dt><dd id="ver-emp-numero">—</dd></div>
+        <div><dt>Nombre</dt><dd id="ver-emp-nombre">—</dd></div>
+        <div><dt>Correo</dt><dd id="ver-emp-correo">—</dd></div>
+        <div><dt>Puesto</dt><dd id="ver-emp-puesto">—</dd></div>
+        <div><dt>Teléfono</dt><dd id="ver-emp-telefono">—</dd></div>
+        <div><dt>Fecha de ingreso</dt><dd id="ver-emp-ingreso">—</dd></div>
+        <div><dt>Acceso al sistema</dt><dd id="ver-emp-acceso">—</dd></div>
+        <div><dt>Estado</dt><dd id="ver-emp-estado">—</dd></div>
+      </dl>
+      <footer class="modal__footer">
+        <a href="#mgr-panel" class="btn btn--primary">Cerrar</a>
+      </footer>
+    </div>
+  </div>
+
+  <!-- MODAL: Cambiar estado del empleado -->
+  <div class="modal modal--small" id="modal-emp-estatus" role="alertdialog" aria-modal="true" aria-labelledby="titulo-emp-estatus">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-emp-estatus">Cambiar estado</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <p class="modal__text">
+        ¿Marcar a <strong id="emp-estatus-nombre">este empleado</strong> como <strong id="emp-estatus-nuevo">—</strong>?
+      </p>
+      <form id="form-emp-estatus" action="#" method="post">
+        {% csrf_token %}
+        <input type="hidden" id="emp-estatus-id">
+        <input type="hidden" id="emp-estatus-valor" name="estatus">
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--primary">Sí, cambiar</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- ---------- HORARIOS ---------- -->
+
+  <!-- MODAL: Crear horario (uno o varios días) -->
+  <div class="modal" id="modal-hor-crear" role="dialog" aria-modal="true" aria-labelledby="titulo-hor-crear">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-hor-crear">Nuevo horario</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <form class="form" id="form-hor-crear" action="#" method="post">
+        {% csrf_token %}
+        <div class="form__grid">
+          <div class="form__group form__group--full">
+            <label for="hor-empleado">Empleado</label>
+            <select id="hor-empleado" name="id_empleado" class="js-empleados" required>
+              <option value="">Seleccionar…</option>
+            </select>
+          </div>
+          <div class="form__group form__group--full">
+            <label>Días laborales</label>
+            <div class="check-group">
+              <label><input type="checkbox" name="dias_semana" value="Lunes"> Lun</label>
+              <label><input type="checkbox" name="dias_semana" value="Martes"> Mar</label>
+              <label><input type="checkbox" name="dias_semana" value="Miercoles"> Mié</label>
+              <label><input type="checkbox" name="dias_semana" value="Jueves"> Jue</label>
+              <label><input type="checkbox" name="dias_semana" value="Viernes"> Vie</label>
+              <label><input type="checkbox" name="dias_semana" value="Sabado"> Sáb</label>
+              <label><input type="checkbox" name="dias_semana" value="Domingo"> Dom</label>
+            </div>
+          </div>
+          <div class="form__group form__group--full">
+            <label for="hor-turno">Turno</label>
+            <select id="hor-turno" class="js-turno" data-entrada="hor-entrada" data-salida="hor-salida">
+              <option value="Matutino">Matutino (08:00 – 15:00)</option>
+              <option value="Vespertino">Vespertino (15:00 – 22:00)</option>
+              <option value="Personalizado">Personalizado</option>
+            </select>
+            <p class="form__hint">Al elegir un turno se llenan las horas; si cambias las horas queda como «Personalizado».</p>
+          </div>
+          <div class="form__group">
+            <label for="hor-entrada">Hora de entrada</label>
+            <input type="time" id="hor-entrada" name="hora_entrada" required>
+          </div>
+          <div class="form__group">
+            <label for="hor-salida">Hora de salida</label>
+            <input type="time" id="hor-salida" name="hora_salida" required>
+          </div>
+        </div>
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--primary">Guardar</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Editar horario (un día) -->
+  <div class="modal" id="modal-hor-editar" role="dialog" aria-modal="true" aria-labelledby="titulo-hor-editar">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-hor-editar">Editar horario</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <form class="form" id="form-hor-editar" action="#" method="post">
+        {% csrf_token %}
+        <input type="hidden" id="editar-hor-id">
+        <div class="form__grid">
+          <div class="form__group">
+            <label for="editar-hor-empleado">Empleado</label>
+            <input type="text" id="editar-hor-empleado" readonly>
+          </div>
+          <div class="form__group">
+            <label for="editar-hor-dia">Día</label>
+            <input type="text" id="editar-hor-dia" readonly>
+          </div>
+          <div class="form__group form__group--full">
+            <label for="editar-hor-turno">Turno</label>
+            <select id="editar-hor-turno" class="js-turno" data-entrada="editar-hor-entrada" data-salida="editar-hor-salida">
+              <option value="Matutino">Matutino (08:00 – 15:00)</option>
+              <option value="Vespertino">Vespertino (15:00 – 22:00)</option>
+              <option value="Personalizado">Personalizado</option>
+            </select>
+            <p class="form__hint">Al elegir un turno se llenan las horas; si cambias las horas queda como «Personalizado».</p>
+          </div>
+          <div class="form__group">
+            <label for="editar-hor-entrada">Hora de entrada</label>
+            <input type="time" id="editar-hor-entrada" name="hora_entrada" required>
+          </div>
+          <div class="form__group">
+            <label for="editar-hor-salida">Hora de salida</label>
+            <input type="time" id="editar-hor-salida" name="hora_salida" required>
+          </div>
+        </div>
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--primary">Guardar cambios</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Eliminar horario -->
+  <div class="modal modal--small" id="modal-hor-eliminar" role="alertdialog" aria-modal="true" aria-labelledby="titulo-hor-eliminar">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-hor-eliminar">Eliminar horario</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <p class="modal__text">
+        ¿Seguro que deseas eliminar el horario de <strong id="eliminar-hor-nombre">este empleado</strong>?
+        Esta acción no se puede deshacer.
+      </p>
+      <form id="form-hor-eliminar" action="#" method="post">
+        {% csrf_token %}
+        <input type="hidden" id="eliminar-hor-id">
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--danger-solid">Sí, eliminar</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- ---------- ASISTENCIA ---------- -->
+
+  <!-- MODAL: Registrar asistencia -->
+  <div class="modal" id="modal-asi-crear" role="dialog" aria-modal="true" aria-labelledby="titulo-asi-crear">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-asi-crear">Registrar asistencia</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <form class="form" id="form-asi-crear" action="#" method="post">
+        {% csrf_token %}
+        <div class="form__grid">
+          <div class="form__group">
+            <label for="asi-empleado">Empleado</label>
+            <select id="asi-empleado" name="id_empleado" class="js-empleados" required>
+              <option value="">Seleccionar…</option>
+            </select>
+          </div>
+          <div class="form__group">
+            <label for="asi-fecha">Fecha</label>
+            <input type="date" id="asi-fecha" name="fecha_asistencia" class="js-max-hoy" required>
+          </div>
+          <div class="form__group form__group--full">
+            <label for="asi-estatus">Estatus</label>
+            <select id="asi-estatus" name="estatus_asistencia" required>
+              <option value="Asistio">Asistió</option>
+              <option value="Retardo">Retardo</option>
+              <option value="Falta">Falta</option>
+              <option value="Permiso">Permiso</option>
+            </select>
+          </div>
+          <div class="form__group">
+            <label for="asi-entrada">Hora de entrada</label>
+            <input type="time" id="asi-entrada" name="hora_entrada_real">
+          </div>
+          <div class="form__group">
+            <label for="asi-salida">Hora de salida</label>
+            <input type="time" id="asi-salida" name="hora_salida_real">
+          </div>
+          <div class="form__group form__group--full">
+            <label for="asi-obs">Observaciones</label>
+            <input type="text" id="asi-obs" name="observaciones" maxlength="255">
+          </div>
+        </div>
+        <p class="form__hint">Con Falta o Permiso no se guardan horas.</p>
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--primary">Guardar</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Editar asistencia -->
+  <div class="modal" id="modal-asi-editar" role="dialog" aria-modal="true" aria-labelledby="titulo-asi-editar">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-asi-editar">Editar asistencia</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <form class="form" id="form-asi-editar" action="#" method="post">
+        {% csrf_token %}
+        <input type="hidden" id="editar-asi-id">
+        <div class="form__grid">
+          <div class="form__group">
+            <label for="editar-asi-empleado">Empleado</label>
+            <input type="text" id="editar-asi-empleado" readonly>
+          </div>
+          <div class="form__group">
+            <label for="editar-asi-fecha">Fecha</label>
+            <input type="date" id="editar-asi-fecha" name="fecha_asistencia" class="js-max-hoy" required>
+          </div>
+          <div class="form__group form__group--full">
+            <label for="editar-asi-estatus">Estatus</label>
+            <select id="editar-asi-estatus" name="estatus_asistencia" required>
+              <option value="Asistio">Asistió</option>
+              <option value="Retardo">Retardo</option>
+              <option value="Falta">Falta</option>
+              <option value="Permiso">Permiso</option>
+            </select>
+          </div>
+          <div class="form__group">
+            <label for="editar-asi-entrada">Hora de entrada</label>
+            <input type="time" id="editar-asi-entrada" name="hora_entrada_real">
+          </div>
+          <div class="form__group">
+            <label for="editar-asi-salida">Hora de salida</label>
+            <input type="time" id="editar-asi-salida" name="hora_salida_real">
+          </div>
+          <div class="form__group form__group--full">
+            <label for="editar-asi-obs">Observaciones</label>
+            <input type="text" id="editar-asi-obs" name="observaciones" maxlength="255">
+          </div>
+        </div>
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--primary">Guardar cambios</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Eliminar asistencia -->
+  <div class="modal modal--small" id="modal-asi-eliminar" role="alertdialog" aria-modal="true" aria-labelledby="titulo-asi-eliminar">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-asi-eliminar">Eliminar registro</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <p class="modal__text">
+        ¿Seguro que deseas eliminar el registro de asistencia de <strong id="eliminar-asi-nombre">este empleado</strong>?
+        Esta acción no se puede deshacer.
+      </p>
+      <form id="form-asi-eliminar" action="#" method="post">
+        {% csrf_token %}
+        <input type="hidden" id="eliminar-asi-id">
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--danger-solid">Sí, eliminar</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- ---------- INCIDENCIAS LABORALES ---------- -->
+
+  <!-- MODAL: Crear incidencia -->
+  <div class="modal" id="modal-inc-crear" role="dialog" aria-modal="true" aria-labelledby="titulo-inc-crear">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-inc-crear">Nueva incidencia laboral</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <form class="form" id="form-inc-crear" action="#" method="post">
+        {% csrf_token %}
+        <div class="form__grid">
+          <div class="form__group">
+            <label for="inc-empleado">Empleado</label>
+            <select id="inc-empleado" name="id_empleado" class="js-empleados" required>
+              <option value="">Seleccionar…</option>
+            </select>
+          </div>
+          <div class="form__group">
+            <label for="inc-fecha">Fecha</label>
+            <input type="date" id="inc-fecha" name="fecha_incidencia" class="js-max-hoy" required>
+          </div>
+          <div class="form__group form__group--full">
+            <label for="inc-tipo">Tipo</label>
+            <select id="inc-tipo" name="tipo_incidencia" required>
+              <option value="">Seleccionar…</option>
+              <option value="Incapacidad">Incapacidad</option>
+              <option value="Desaprobacion">Desaprobación</option>
+              <option value="Accidente">Accidente</option>
+              <option value="Conducta">Conducta</option>
+              <option value="Otro">Otro</option>
+            </select>
+          </div>
+          <div class="form__group form__group--full">
+            <label for="inc-descripcion">Descripción</label>
+            <textarea id="inc-descripcion" name="descripcion" rows="4" maxlength="2000" required></textarea>
+          </div>
+        </div>
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--primary">Guardar</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Editar incidencia -->
+  <div class="modal" id="modal-inc-editar" role="dialog" aria-modal="true" aria-labelledby="titulo-inc-editar">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-inc-editar">Editar incidencia laboral</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <form class="form" id="form-inc-editar" action="#" method="post">
+        {% csrf_token %}
+        <input type="hidden" id="editar-inc-id">
+        <div class="form__grid">
+          <div class="form__group">
+            <label for="editar-inc-empleado">Empleado</label>
+            <input type="text" id="editar-inc-empleado" readonly>
+          </div>
+          <div class="form__group">
+            <label for="editar-inc-fecha">Fecha</label>
+            <input type="date" id="editar-inc-fecha" name="fecha_incidencia" class="js-max-hoy" required>
+          </div>
+          <div class="form__group">
+            <label for="editar-inc-tipo">Tipo</label>
+            <select id="editar-inc-tipo" name="tipo_incidencia" required>
+              <option value="Incapacidad">Incapacidad</option>
+              <option value="Desaprobacion">Desaprobación</option>
+              <option value="Accidente">Accidente</option>
+              <option value="Conducta">Conducta</option>
+              <option value="Otro">Otro</option>
+            </select>
+          </div>
+          <div class="form__group">
+            <label for="editar-inc-estatus">Estatus</label>
+            <select id="editar-inc-estatus" name="estatus_incidencia" required>
+              <option value="Abierta">Abierta</option>
+              <option value="En Revision">En revisión</option>
+              <option value="Cerrada">Cerrada</option>
+            </select>
+          </div>
+          <div class="form__group form__group--full">
+            <label for="editar-inc-descripcion">Descripción</label>
+            <textarea id="editar-inc-descripcion" name="descripcion" rows="4" maxlength="2000" required></textarea>
+          </div>
+        </div>
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--primary">Guardar cambios</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Eliminar incidencia -->
+  <div class="modal modal--small" id="modal-inc-eliminar" role="alertdialog" aria-modal="true" aria-labelledby="titulo-inc-eliminar">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-inc-eliminar">Eliminar incidencia</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <p class="modal__text">
+        ¿Seguro que deseas eliminar la incidencia de <strong id="eliminar-inc-nombre">este empleado</strong>?
+        Esta acción no se puede deshacer.
+      </p>
+      <form id="form-inc-eliminar" action="#" method="post">
+        {% csrf_token %}
+        <input type="hidden" id="eliminar-inc-id">
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--danger-solid">Sí, eliminar</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <script src="{% static 'usuarios/panel-comun.js' %}"></script>
+  <script src="{% static 'usuarios/gerente-personal.js' %}"></script>
+</body>
+</html>

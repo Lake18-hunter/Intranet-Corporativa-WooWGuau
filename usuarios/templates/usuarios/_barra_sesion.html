@@ -1,0 +1,18 @@
+{% comment %}
+  Barra de sesión que va al final del <nav class="panel-nav"> de cada panel.
+  Uso: {% include "usuarios/_barra_sesion.html" with rol="admin" %}
+  rol: "admin" | "gerente" | "empleado"
+{% endcomment %}
+<span class="panel-nav__spacer" aria-hidden="true"></span>
+{% if rol == "admin" %}
+  <a href="{% url 'dashboard_admin' %}" class="panel-nav__link panel-nav__link--accion">Ver gráficas</a>
+{% elif rol == "gerente" %}
+  <a href="{% url 'dashboard_gerente' %}" class="panel-nav__link panel-nav__link--accion">Ver gráficas</a>
+{% endif %}
+{% if request.session.nombre_usuario %}
+  <span class="panel-nav__usuario" title="Sesión iniciada">{{ request.session.nombre_usuario }}</span>
+{% endif %}
+<form method="post" action="{% url 'logout' %}" class="panel-nav__form">
+  {% csrf_token %}
+  <button type="submit" class="panel-nav__link panel-nav__link--salir">Cerrar sesión</button>
+</form>

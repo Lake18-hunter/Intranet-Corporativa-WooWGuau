@@ -1,6 +1,6 @@
 
 from django.urls import path
-from . import views, views_empleados
+from . import views, views_empleados, views_reportes
 
 
 urlpatterns = [
@@ -34,6 +34,20 @@ urlpatterns = [
         views.panel_gerente,
         name="panel_gerente"
     ),
+
+    path("inicio/", views.inicio, name="inicio"),
+
+    # Subpáginas de cada rol
+    path("panel-admin/reportes/", views.admin_reportes, name="admin_reportes"),
+    path("panel-gerente/compras/", views.gerente_compras, name="gerente_compras"),
+    path("panel-gerente/reporte/", views.gerente_reporte, name="gerente_reporte"),
+    path("panel-empleado/incidentes/", views.empleado_incidentes, name="empleado_incidentes"),
+
+    # Reportes del gerente al administrador (JSON)
+    path("reportes/gerente/", views_reportes.mis_reportes, name="reportes_gerente"),
+    path("reportes/gerente/crear/", views_reportes.reporte_crear, name="reporte_crear"),
+    path("reportes/admin/", views_reportes.reportes_admin, name="reportes_admin"),
+    path("reportes/<int:id_reporte>/atender/", views_reportes.reporte_atender, name="reporte_atender"),
 
     # -------------------------------------
     # EMPLEADOS
