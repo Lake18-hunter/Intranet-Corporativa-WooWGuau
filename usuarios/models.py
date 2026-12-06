@@ -51,3 +51,31 @@ class Empleado(models.Model):
     class Meta:
         managed = False
         db_table = "expediente_empleados"
+
+class ReporteGerente(models.Model):
+    """Reporte que el gerente envía al administrador (tabla reportes_gerente)."""
+
+    CATEGORIAS = ["Personal", "Inventario", "Compras", "Ventas", "Sistema", "Otro"]
+    PENDIENTE = "Pendiente"
+    ATENDIDO = "Atendido"
+
+    id_reporte = models.AutoField(primary_key=True)
+    usuario_gerente = models.ForeignKey(
+        UsuarioSistema, on_delete=models.PROTECT,
+        db_column="id_usuario_gerente", related_name="reportes_enviados",
+    )
+    categoria_reporte = models.CharField(max_length=10, choices=[(c, c) for c in CATEGORIAS])
+    asunto = models.CharField(max_length=120)
+    descripcion = models.TextField()
+    estatus_reporte = models.CharField(max_length=9, default=PENDIENTE)
+    usuario_admin = models.ForeignKey(
+        UsuarioSistema, on_delete=models.PROTECT, null=True, blank=True,
+        db_column="id_usuario_admin", related_name="reportes_atendidos",
+    )
+    respuesta_admin = models.TextField(null=True, blank=True)
+    fecha_atencion = models.DateTimeField(null=True, blank=True)
+    fecha_alta = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        managed = False
+        db_table = "reportes_gerente"

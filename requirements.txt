@@ -1,5 +1,5 @@
 asgiref==3.12.1
-Django==6.1.2
+Django>=5.2.8,<6.0   # 5.2 LTS: compatible con MySQL 8.0 de Azure (Django 6 exige MySQL 8.4)
 mysqlclient==2.3.0
 python-decouple==3.8
 sqlparse==0.6.0

@@ -35,6 +35,7 @@ def _a_dict(p):
         "precio_publico": str(p.precio_publico),
         "stock_actual": p.stock_actual,
         "stock_minimo": p.stock_minimo,
+        "costo_unitario": str(p.costo_unitario),
         "especie": p.especie.nombre_especie,
         "categoria": p.categoria.nombre_categoria,
         "marca": p.marca.nombre_marca,
@@ -44,7 +45,7 @@ def _productos():
     return Producto.objects.select_related("especie", "categoria", "marca")
 
 
-@rol_requerido("empleado")
+@rol_requerido("empleado", "gerente")
 @require_GET
 def productos_lista(request):
     """Lista productos activos. Filtros opcionales: ?especie=, ?categoria=, ?q="""
@@ -63,7 +64,7 @@ def productos_lista(request):
     return JsonResponse({"productos": [_a_dict(p) for p in qs]})
 
 
-@rol_requerido("empleado")
+@rol_requerido("empleado", "gerente")
 @require_GET
 def catalogos(request):
     """Especies, categorías y marcas, para construir los filtros del panel."""
@@ -682,3 +683,218 @@ def corte_revisar(request, id_corte):
             "observaciones": corte.observaciones or ""
         }
     })
+
+
+
+# -----------------------------------------
+# GERENTE: PRECIOS, MÍNIMO Y AJUSTE DE STOCK
+# -----------------------------------------
+
+def _decimal(valor, maximo=Decimal("99999999.99")):
+    texto = str(valor or "").strip()
+    if not re.fullmatch(r"[0-9]{1,8}(\.[0-9]{1,2})?", texto):
+        return None
+    numero = Decimal(texto)
+    return numero if numero <= maximo else None
+
+
+@rol_requerido("gerente")
+@require_POST
+def producto_precios(request, id_producto):
+    """Actualiza costo unitario, precio público y stock mínimo."""
+    errores = {}
+    costo = _decimal(request.POST.get("costo_unitario"))
+    precio = _decimal(request.POST.get("precio_publico"))
+    minimo_txt = str(request.POST.get("stock_minimo", "")).strip()
+
+    if costo is None:
+        errores["costo_unitario"] = "El costo debe ser un número con hasta 2 decimales."
+    if precio is None or precio <= 0:
+        errores["precio_publico"] = "El precio público debe ser mayor que 0 (hasta 2 decimales)."
+    if not re.fullmatch(r"[0-9]{1,5}", minimo_txt):
+        errores["stock_minimo"] = "El stock mínimo debe ser un entero entre 0 y 99999."
+    if not errores and precio < costo:
+        errores["precio_publico"] = "El precio público no puede ser menor que el costo."
+    if errores:
+        return JsonResponse({"errores": errores}, status=400)
+
+    filas = Producto.objects.filter(pk=id_producto, estatus_producto=True).update(
+        costo_unitario=costo, precio_publico=precio, stock_minimo=int(minimo_txt)
+    )
+    if not filas:
+        return JsonResponse({"error": "Producto no encontrado o descontinuado."}, status=404)
+    return JsonResponse({"producto": _a_dict(_productos().get(pk=id_producto))})
+
+
+@rol_requerido("gerente")
+@require_POST
+def producto_ajuste(request, id_producto):
+    """
+    Ajusta el stock al conteo físico y deja el movimiento en el historial:
+    - Si baja: movimiento Merma.
+    - Si sube: movimiento Compra sin orden (al costo actual).
+    La tabla movimientos_inventario no tiene un tipo "Ajuste", por eso se usa
+    la observación "Ajuste por conteo físico: <motivo>".
+    """
+    nuevo_txt = str(request.POST.get("stock_nuevo", "")).strip()
+    motivo = re.sub(r"\s+", " ", str(request.POST.get("motivo", ""))).strip()
+    errores = {}
+    if not re.fullmatch(r"[0-9]{1,6}", nuevo_txt):
+        errores["stock_nuevo"] = "El stock debe ser un entero mayor o igual a 0."
+    if len(motivo) < 5:
+        errores["motivo"] = "Explica el motivo del ajuste (mínimo 5 caracteres)."
+    elif len(motivo) > 200 or "<" in motivo or ">" in motivo:
+        errores["motivo"] = "El motivo no es válido (máximo 200 caracteres, sin < ni >)."
+    if errores:
+        return JsonResponse({"errores": errores}, status=400)
+
+    nuevo = int(nuevo_txt)
+    with transaction.atomic():
+        producto = Producto.objects.select_for_update().filter(pk=id_producto, estatus_producto=True).first()
+        if producto is None:
+            return JsonResponse({"error": "Producto no encontrado o descontinuado."}, status=404)
+        diferencia = nuevo - producto.stock_actual
+        if diferencia == 0:
+            return JsonResponse({"error": "El stock nuevo es igual al actual."}, status=409)
+
+        ahora = timezone.now()
+        MovimientoInventario.objects.create(
+            producto=producto,
+            tipo_movimiento=(MovimientoInventario.COMPRA if diferencia > 0 else MovimientoInventario.MERMA),
+            cantidad=abs(diferencia),
+            precio_unitario=producto.costo_unitario,
+            usuario_id=request.session["usuario_id"],
+            observaciones=f"Ajuste por conteo físico: {motivo}"[:255],
+            fecha_alta=ahora,
+            fecha_modificacion=ahora,
+        )
+        producto.stock_actual = nuevo
+        producto.save(update_fields=["stock_actual"])
+
+    return JsonResponse({"producto": _a_dict(_productos().get(pk=id_producto))})
+
+
+@rol_requerido("gerente")
+@require_GET
+def cortes_lista(request):
+    """Últimos 30 cortes de caja."""
+    qs = CorteCaja.objects.select_related("usuario_revisa").order_by("-fecha_corte")[:30]
+    return JsonResponse({
+        "cortes": [
+            {
+                "id_corte": c.pk,
+                "fecha_corte": c.fecha_corte.isoformat(),
+                "total_ventas": str(c.total_ventas),
+                "total_piezas_vendidas": c.total_piezas_vendidas,
+                "estatus_corte": c.estatus_corte,
+                "revisado_por": c.usuario_revisa.nombre_usuario if c.usuario_revisa else "",
+                "observaciones": c.observaciones or "",
+            }
+            for c in qs
+        ]
+    })
+
+
+
+# -----------------------------------------
+# GERENTE: ALTA DE PRODUCTOS
+# -----------------------------------------
+
+@rol_requerido("gerente")
+@require_POST
+def producto_crear(request):
+    """
+    Da de alta un producto nuevo (por ejemplo, uno que ofrece un proveedor).
+    Empieza con stock 0: las existencias entran al recibir una orden de compra.
+    La marca puede elegirse (id_marca) o escribirse (nueva_marca) y se crea si no existe.
+    """
+    d = request.POST
+    errores = {}
+
+    sku = re.sub(r"\s+", "", str(d.get("codigo_sku", ""))).upper()
+    if not re.fullmatch(r"[A-Z0-9][A-Z0-9-]{1,29}", sku):
+        errores["codigo_sku"] = "El SKU debe tener de 2 a 30 caracteres: letras, números y guiones (ej. ALI-010)."
+    elif Producto.objects.filter(codigo_sku=sku).exists():
+        errores["codigo_sku"] = "Ya existe un producto con ese SKU."
+
+    nombre = re.sub(r"\s+", " ", str(d.get("nombre_producto", ""))).strip()
+    if len(nombre) < 2 or len(nombre) > 100 or "<" in nombre or ">" in nombre:
+        errores["nombre_producto"] = "El nombre debe tener de 2 a 100 caracteres (sin < ni >)."
+
+    descripcion = str(d.get("descripcion_producto", "")).strip()
+    if len(descripcion) > 1000:
+        errores["descripcion_producto"] = "La descripción no puede pasar de 1000 caracteres."
+
+    costo = _decimal(d.get("costo_unitario") or "0")
+    precio = _decimal(d.get("precio_publico"))
+    if costo is None:
+        errores["costo_unitario"] = "El costo debe ser un número con hasta 2 decimales."
+    if precio is None or precio <= 0:
+        errores["precio_publico"] = "El precio público debe ser mayor que 0 (hasta 2 decimales)."
+    if costo is not None and precio is not None and precio < costo:
+        errores["precio_publico"] = "El precio público no puede ser menor que el costo."
+
+    minimo_txt = str(d.get("stock_minimo", "5")).strip() or "5"
+    if not re.fullmatch(r"[0-9]{1,5}", minimo_txt):
+        errores["stock_minimo"] = "El stock mínimo debe ser un entero entre 0 y 99999."
+
+    caducidad = None
+    caducidad_txt = str(d.get("fecha_caducidad", "")).strip()
+    if caducidad_txt:
+        try:
+            caducidad = date.fromisoformat(caducidad_txt)
+            if caducidad < timezone.localdate():
+                errores["fecha_caducidad"] = "La fecha de caducidad no puede estar en el pasado."
+        except ValueError:
+            errores["fecha_caducidad"] = "La fecha debe tener el formato AAAA-MM-DD."
+
+    def _catalogo(campo, modelo, etiqueta):
+        texto = str(d.get(campo, "")).strip()
+        if not re.fullmatch(r"[0-9]{1,9}", texto):
+            errores[campo] = f"Selecciona {etiqueta}."
+            return None
+        obj = modelo.objects.filter(pk=int(texto)).first()
+        if obj is None:
+            errores[campo] = f"{etiqueta.capitalize()} no existe."
+        return obj
+
+    especie = _catalogo("id_especie", TipoEspecie, "la especie")
+    categoria = _catalogo("id_categoria", CategoriaProducto, "la categoría")
+
+    marca = None
+    nueva_marca = re.sub(r"\s+", " ", str(d.get("nueva_marca", ""))).strip()
+    if nueva_marca:
+        if len(nueva_marca) > 50 or "<" in nueva_marca or ">" in nueva_marca:
+            errores["nueva_marca"] = "La marca no puede pasar de 50 caracteres (sin < ni >)."
+    else:
+        marca = _catalogo("id_marca", MarcaComercial, "la marca")
+
+    if errores:
+        return JsonResponse({"errores": errores}, status=400)
+
+    try:
+        with transaction.atomic():
+            if nueva_marca:
+                marca = (
+                    MarcaComercial.objects.filter(nombre_marca__iexact=nueva_marca).first()
+                    or MarcaComercial.objects.create(nombre_marca=nueva_marca)
+                )
+            producto = Producto.objects.create(
+                codigo_sku=sku,
+                nombre_producto=nombre,
+                descripcion_producto=descripcion or None,
+                precio_publico=precio,
+                costo_unitario=costo,
+                stock_actual=0,
+                stock_minimo=int(minimo_txt),
+                fecha_caducidad=caducidad,
+                especie=especie,
+                categoria=categoria,
+                marca=marca,
+                estatus_producto=True,
+            )
+    except IntegrityError:
+        return JsonResponse({"errores": {"codigo_sku": "Ya existe un producto con ese SKU."}}, status=409)
+
+    logger.info("Alta de producto: id=%s sku=%s usuario=%s", producto.pk, sku, request.session.get("usuario_id"))
+    return JsonResponse({"producto": _a_dict(_productos().get(pk=producto.pk))}, status=201)

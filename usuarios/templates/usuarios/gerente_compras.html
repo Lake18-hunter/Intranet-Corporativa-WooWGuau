@@ -1,0 +1,713 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel de Gerente | Compras e inventario</title>
+  <link rel="stylesheet" href="{% static 'usuarios/gerente-panel.css' %}">
+  <link rel="stylesheet" href="{% static 'usuarios/panel-extras.css' %}">
+</head>
+<body data-pagina="gerente-compras" data-usuario="{{ nombre|default:'' }}">
+
+  <!-- ===================== PANEL PRINCIPAL ===================== -->
+  <main class="mgr-panel" id="mgr-panel">
+
+    <!-- Navegación entre paneles del rol -->
+    <nav class="panel-nav" aria-label="Paneles del gerente">
+      <a href="{% url 'panel_gerente' %}" class="panel-nav__link">Personal</a>
+      <a href="{% url 'gerente_compras' %}" class="panel-nav__link panel-nav__link--current" aria-current="page">Compras e inventario</a>
+      <a href="{% url 'gerente_reporte' %}" class="panel-nav__link">Reporte al administrador</a>
+      {% include "usuarios/_barra_sesion.html" with rol="gerente" %}
+    </nav>
+
+    <header class="mgr-panel__header">
+      <div>
+        <h1>Compras e inventario</h1>
+        <p class="mgr-panel__subtitle">Proveedores, órdenes de compra, precios, stock y corte de caja · Acceso para el rol <strong>Gerente</strong></p>
+      </div>
+      <span class="badge badge--role">Rol: Gerente</span>
+    </header>
+
+    <!-- Resumen -->
+    <section class="summary" aria-label="Resumen">
+      <article class="summary__card">
+        <p class="summary__label">Órdenes abiertas</p>
+        <p class="summary__value" id="resumen-ordenes">—</p>
+        <p class="summary__hint">Borrador o enviadas</p>
+      </article>
+      <article class="summary__card summary__card--warning">
+        <p class="summary__label">Stock bajo</p>
+        <p class="summary__value" id="resumen-stock-bajo">—</p>
+        <p class="summary__hint">Igual o menor al mínimo</p>
+      </article>
+      <article class="summary__card summary__card--success">
+        <p class="summary__label">Ventas de hoy</p>
+        <p class="summary__value" id="resumen-ventas">—</p>
+        <p class="summary__hint">Según el corte del día</p>
+      </article>
+    </section>
+
+    <!-- ===================== PESTAÑAS (solo CSS) ===================== -->
+    <div class="tabs">
+      <input type="radio" name="tab-compras" id="tab-ordenes" class="tabs__radio" checked>
+      <input type="radio" name="tab-compras" id="tab-proveedores" class="tabs__radio">
+      <input type="radio" name="tab-compras" id="tab-inventario" class="tabs__radio">
+      <input type="radio" name="tab-compras" id="tab-corte" class="tabs__radio">
+      <input type="radio" name="tab-compras" id="tab-incidentes" class="tabs__radio">
+
+      <div class="tabs__nav" role="tablist" aria-label="Secciones de compras e inventario">
+        <label for="tab-ordenes" class="tabs__label">Órdenes de compra</label>
+        <label for="tab-proveedores" class="tabs__label">Proveedores</label>
+        <label for="tab-inventario" class="tabs__label">Inventario y precios</label>
+        <label for="tab-corte" class="tabs__label">Corte de caja</label>
+        <label for="tab-incidentes" class="tabs__label">Incidentes de tienda</label>
+      </div>
+
+      <div class="tabs__panels">
+
+        <!-- ============ 1. ÓRDENES DE COMPRA ============ -->
+        <section class="tabs__panel" id="seccion-ordenes" aria-label="Órdenes de compra">
+          <div class="section-head">
+            <div>
+              <h2>Órdenes de compra</h2>
+              <p>Flujo: Borrador → Enviada → Recibida (o Cancelada). Al recibir, el stock y el costo se actualizan.</p>
+            </div>
+            <a href="#modal-orden-crear" class="btn btn--primary" id="btn-nueva-orden">+ Nueva orden</a>
+          </div>
+
+          <section class="toolbar" aria-label="Filtros de órdenes">
+            <input type="search" id="buscar-orden" class="toolbar__search" placeholder="Buscar por folio o proveedor…" aria-label="Buscar órdenes">
+            <select id="filtro-estatus-orden" class="toolbar__select" aria-label="Filtrar por estatus">
+              <option value="">Todos los estatus</option>
+              <option value="Borrador">Borrador</option>
+              <option value="Enviada">Enviada</option>
+              <option value="Recibida">Recibida</option>
+              <option value="Cancelada">Cancelada</option>
+            </select>
+          </section>
+
+          <div class="table-wrapper">
+            <table class="data-table" id="tabla-ordenes">
+              <caption class="sr-only">Órdenes de compra a proveedores</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Folio</th>
+                  <th scope="col">Proveedor</th>
+                  <th scope="col">Creada por</th>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Estatus</th>
+                  <th scope="col" class="num">Total</th>
+                  <th scope="col" class="data-table__actions-col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="7">Cargando…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ============ 2. PROVEEDORES ============ -->
+        <section class="tabs__panel" id="seccion-proveedores" aria-label="Proveedores">
+          <div class="section-head">
+            <div>
+              <h2>Proveedores</h2>
+              <p>Datos de contacto y estatus de cada proveedor. Desactivar conserva su historial de órdenes.</p>
+            </div>
+            <a href="#modal-prov-crear" class="btn btn--primary">+ Nuevo proveedor</a>
+          </div>
+
+          <section class="toolbar" aria-label="Filtros de proveedores">
+            <input type="search" id="buscar-proveedor" class="toolbar__search" placeholder="Buscar por nombre, RFC, contacto o correo…" aria-label="Buscar proveedores">
+            <select id="filtro-estado-proveedor" class="toolbar__select" aria-label="Filtrar por estado">
+              <option value="">Todos los estados</option>
+              <option value="1">Activo</option>
+              <option value="0">Inactivo</option>
+            </select>
+          </section>
+
+          <div class="table-wrapper">
+            <table class="data-table" id="tabla-proveedores">
+              <caption class="sr-only">Listado de proveedores</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Proveedor</th>
+                  <th scope="col">RFC</th>
+                  <th scope="col">Contacto</th>
+                  <th scope="col">Teléfono</th>
+                  <th scope="col">Correo</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col" class="data-table__actions-col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="7">Cargando…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ============ 3. INVENTARIO Y PRECIOS ============ -->
+        <section class="tabs__panel" id="seccion-inventario" aria-label="Inventario y precios">
+          <div class="section-head">
+            <div>
+              <h2>Inventario y precios</h2>
+              <p>El stock sube con las órdenes recibidas y baja con las salidas. Los ajustes manuales quedan registrados como movimiento.</p>
+            </div>
+            <a href="#modal-prod-crear" class="btn btn--primary" data-accion="nuevo-producto" data-id="">+ Nuevo producto</a>
+          </div>
+
+          <section class="toolbar" aria-label="Filtros de inventario">
+            <input type="search" id="buscar-producto" class="toolbar__search" placeholder="Buscar por SKU o nombre…" aria-label="Buscar productos">
+            <select id="filtro-stock" class="toolbar__select" aria-label="Filtrar por nivel de stock">
+              <option value="">Todo el stock</option>
+              <option value="Disponible">Disponible</option>
+              <option value="Bajo">Stock bajo</option>
+              <option value="Agotado">Agotado</option>
+            </select>
+          </section>
+
+          <div class="table-wrapper">
+            <table class="data-table" id="tabla-inventario">
+              <caption class="sr-only">Inventario con costos y precios</caption>
+              <thead>
+                <tr>
+                  <th scope="col">SKU</th>
+                  <th scope="col">Producto</th>
+                  <th scope="col" class="num">Costo unitario</th>
+                  <th scope="col" class="num">Precio público</th>
+                  <th scope="col" class="num">Stock</th>
+                  <th scope="col" class="num">Mínimo</th>
+                  <th scope="col">Nivel</th>
+                  <th scope="col" class="data-table__actions-col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="8">Cargando…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ============ 4. CORTE DE CAJA ============ -->
+        <section class="tabs__panel" id="seccion-corte" aria-label="Corte de caja diario">
+          <div class="section-head">
+            <div>
+              <h2>Corte de caja diario</h2>
+              <p>Resumen de los movimientos del día (ventas, mermas y uso interno). No incluye cobros ni cambio.</p>
+            </div>
+          </div>
+
+          <p class="notice notice--warning" role="note">
+            <strong>Importante:</strong> Solo el gerente del turno vespertino debe hacer el corte de caja diario, una vez realizado no se podrá cambiar.
+          </p>
+
+          <form class="date-picker" id="form-corte" action="#" method="get">
+            <div class="form__group">
+              <label for="corte-fecha">Fecha del corte</label>
+              <input type="date" id="corte-fecha" name="fecha" required>
+            </div>
+            <button type="submit" class="btn btn--primary">Ver corte</button>
+          </form>
+
+          <section class="summary" aria-label="Totales del corte">
+            <article class="summary__card summary__card--success">
+              <p class="summary__label">Total vendido</p>
+              <p class="summary__value" id="corte-total">—</p>
+              <p class="summary__hint" id="corte-piezas">— piezas</p>
+            </article>
+            <article class="summary__card summary__card--danger">
+              <p class="summary__label">Mermas</p>
+              <p class="summary__value" id="corte-mermas">—</p>
+              <p class="summary__hint">Piezas dadas de baja</p>
+            </article>
+            <article class="summary__card">
+              <p class="summary__label">Uso interno</p>
+              <p class="summary__value" id="corte-interno">—</p>
+              <p class="summary__hint">Piezas de uso en tienda</p>
+            </article>
+            <article class="summary__card summary__card--warning">
+              <p class="summary__label">Estatus del corte</p>
+              <p class="summary__value" style="font-size:1.2rem;" id="corte-estatus">—</p>
+              <p class="summary__hint" id="corte-fecha-texto">—</p>
+            </article>
+          </section>
+
+          <div class="table-wrapper">
+            <table class="data-table" id="tabla-corte">
+              <caption class="sr-only">Detalle del corte por producto</caption>
+              <thead>
+                <tr>
+                  <th scope="col">SKU</th>
+                  <th scope="col">Producto</th>
+                  <th scope="col" class="num">Vendidas</th>
+                  <th scope="col" class="num">Mermas</th>
+                  <th scope="col" class="num">Uso interno</th>
+                  <th scope="col" class="num">Importe vendido</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="6">Cargando…</td></tr></tbody>
+            </table>
+          </div>
+
+          <div class="form__actions">
+            <a href="#" class="btn btn--primary" data-accion="revisar-corte" data-id="" id="btn-revisar-corte">Marcar como revisado</a>
+          </div>
+
+          <h3 class="subsection-title" style="margin-top:28px;">Cortes anteriores</h3>
+          <div class="table-wrapper">
+            <table class="data-table" id="tabla-cortes-previos">
+              <caption class="sr-only">Historial de cortes de caja</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Fecha</th>
+                  <th scope="col" class="num">Total vendido</th>
+                  <th scope="col">Estatus</th>
+                  <th scope="col">Revisado por</th>
+                  <th scope="col" class="data-table__actions-col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="5">Cargando…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ============ 5. INCIDENTES DE TIENDA ============ -->
+        <section class="tabs__panel" id="seccion-incidentes" aria-label="Incidentes de tienda">
+          <div class="section-head">
+            <div>
+              <h2>Incidentes de tienda</h2>
+              <p>Reportes enviados por los empleados sobre stock o situaciones en la tienda.</p>
+            </div>
+          </div>
+
+          <section class="toolbar" aria-label="Filtros de incidentes">
+            <input type="search" id="buscar-incidente" class="toolbar__search" placeholder="Buscar por empleado, producto o descripción…" aria-label="Buscar incidentes">
+            <select id="filtro-tipo-incidente" class="toolbar__select" aria-label="Filtrar por tipo">
+              <option value="">Todos los tipos</option>
+              <option value="Stock">Stock</option>
+              <option value="Situacion en Tienda">Situación en tienda</option>
+            </select>
+            <select id="filtro-estatus-incidente" class="toolbar__select" aria-label="Filtrar por estatus">
+              <option value="">Todos los estatus</option>
+              <option value="Pendiente">Pendiente</option>
+              <option value="Revisado">Revisado</option>
+              <option value="Resuelto">Resuelto</option>
+            </select>
+          </section>
+
+          <div class="table-wrapper">
+            <table class="data-table" id="tabla-incidentes">
+              <caption class="sr-only">Incidentes reportados por empleados</caption>
+              <thead>
+                <tr>
+                  <th scope="col">ID</th>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Empleado</th>
+                  <th scope="col">Tipo</th>
+                  <th scope="col">Producto</th>
+                  <th scope="col">Estatus</th>
+                  <th scope="col" class="data-table__actions-col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="7">Cargando…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+      </div><!-- /.tabs__panels -->
+    </div><!-- /.tabs -->
+
+    <footer class="mgr-panel__footer">
+      <span id="pie-compras">Compras e inventario</span>
+    </footer>
+  </main>
+
+  <!-- ===================== MODALES (OCULTOS) =====================
+       Se muestran con :target. Para cerrarlos, el enlace apunta a "#mgr-panel".
+       Los nombres de los campos son los que espera el backend (compras/ e inventario/). -->
+
+  <!-- ---------- ÓRDENES DE COMPRA ---------- -->
+
+  <!-- MODAL: Nueva / editar orden de compra (el mismo formulario) -->
+  <div class="modal modal--wide" id="modal-orden-crear" role="dialog" aria-modal="true" aria-labelledby="titulo-orden-crear">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-orden-crear">Nueva orden de compra</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <form class="form" id="form-orden" action="#" method="post">
+        {% csrf_token %}
+        <input type="hidden" id="orden-id">
+        <div class="form__grid">
+          <div class="form__group">
+            <label for="orden-proveedor">Proveedor</label>
+            <select id="orden-proveedor" name="id_proveedor" required>
+              <option value="">Seleccionar…</option>
+            </select>
+            <p class="form__hint">Solo proveedores activos.</p>
+          </div>
+          <div class="form__group">
+            <label for="orden-observaciones">Observaciones</label>
+            <input type="text" id="orden-observaciones" name="observaciones" maxlength="500" placeholder="Ej. Entrega antes del viernes">
+          </div>
+        </div>
+
+        <!-- Productos de la orden (renglones generados por JavaScript) -->
+        <div class="line-items" id="orden-lineas">
+          <div class="line-items__head">
+            <span>Producto</span><span>Cantidad</span><span>Costo unit.</span><span>Subtotal</span><span></span>
+          </div>
+          <div id="orden-renglones" class="line-items__rows"></div>
+          <div>
+            <button type="button" class="btn btn--small btn--ghost" id="btn-agregar-linea">+ Agregar producto</button>
+            <button type="button" class="btn btn--small btn--secondary" id="btn-producto-nuevo-orden">+ Producto nuevo del proveedor</button>
+          </div>
+          <div class="line-items__total">
+            <span>Total:</span><output id="orden-total">$0.00</output>
+          </div>
+        </div>
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--primary" id="orden-guardar">Guardar como borrador</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Ver orden -->
+  <div class="modal modal--wide" id="modal-orden-ver" role="dialog" aria-modal="true" aria-labelledby="titulo-orden-ver">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-orden-ver">Detalle de la orden</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <dl class="detail">
+        <div><dt>Folio</dt><dd id="ver-orden-folio">—</dd></div>
+        <div><dt>Proveedor</dt><dd id="ver-orden-proveedor">—</dd></div>
+        <div><dt>Creada por</dt><dd id="ver-orden-creador">—</dd></div>
+        <div><dt>Fecha de creación</dt><dd id="ver-orden-fecha">—</dd></div>
+        <div><dt>Fecha de recepción</dt><dd id="ver-orden-recepcion">—</dd></div>
+        <div><dt>Estatus</dt><dd id="ver-orden-estatus">—</dd></div>
+        <div><dt>Observaciones</dt><dd id="ver-orden-observaciones">—</dd></div>
+      </dl>
+      <table class="mini-table" id="ver-orden-detalle">
+        <caption class="sr-only">Productos de la orden</caption>
+        <thead>
+          <tr><th>Producto</th><th class="num">Cantidad</th><th class="num">Costo unit.</th><th class="num">Subtotal</th></tr>
+        </thead>
+        <tbody></tbody>
+        <tfoot>
+          <tr><td colspan="3" class="num">Total</td><td class="num" id="ver-orden-total">—</td></tr>
+        </tfoot>
+      </table>
+      <footer class="modal__footer">
+        <a href="#mgr-panel" class="btn btn--primary">Cerrar</a>
+      </footer>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirmar cambio de estatus (enviar / recibir / cancelar) -->
+  <div class="modal modal--small" id="modal-orden-estatus" role="dialog" aria-modal="true" aria-labelledby="titulo-orden-estatus">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-orden-estatus">Cambiar estatus</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <p class="modal__text" id="orden-estatus-texto">—</p>
+      <form id="form-orden-estatus" action="#" method="post">
+        {% csrf_token %}
+        <input type="hidden" id="orden-estatus-id">
+        <input type="hidden" id="orden-estatus-accion">
+        <input type="hidden" id="orden-estatus-valor" name="estatus">
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Volver</a>
+          <button type="submit" class="btn btn--primary" id="orden-estatus-boton">Confirmar</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- ---------- PROVEEDORES ---------- -->
+
+  <!-- MODAL: Nuevo / editar proveedor (el mismo formulario) -->
+  <div class="modal" id="modal-prov" role="dialog" aria-modal="true" aria-labelledby="titulo-prov">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-prov">Nuevo proveedor</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <form class="form" id="form-prov" action="#" method="post">
+        {% csrf_token %}
+        <input type="hidden" id="prov-id">
+        <div class="form__grid">
+          <div class="form__group">
+            <label for="prov-nombre">Nombre del proveedor</label>
+            <input type="text" id="prov-nombre" name="nombre_proveedor" maxlength="100" required>
+          </div>
+          <div class="form__group">
+            <label for="prov-rfc">RFC</label>
+            <input type="text" id="prov-rfc" name="rfc" maxlength="13" minlength="12" required placeholder="12 o 13 caracteres" style="text-transform:uppercase">
+          </div>
+          <div class="form__group">
+            <label for="prov-contacto">Persona de contacto</label>
+            <input type="text" id="prov-contacto" name="nombre_contacto" maxlength="100">
+          </div>
+          <div class="form__group">
+            <label for="prov-telefono">Teléfono</label>
+            <input type="tel" id="prov-telefono" name="telefono" maxlength="20" placeholder="10 a 15 dígitos">
+          </div>
+          <div class="form__group">
+            <label for="prov-correo">Correo electrónico</label>
+            <input type="email" id="prov-correo" name="correo" maxlength="100">
+          </div>
+          <div class="form__group">
+            <label for="prov-estado">Estado</label>
+            <select id="prov-estado" name="estatus_proveedor">
+              <option value="1">Activo</option>
+              <option value="0">Inactivo</option>
+            </select>
+          </div>
+          <div class="form__group form__group--full">
+            <label for="prov-direccion">Dirección</label>
+            <input type="text" id="prov-direccion" name="direccion" maxlength="200">
+          </div>
+        </div>
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--primary">Guardar</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- ---------- INVENTARIO Y PRECIOS ---------- -->
+
+  <!-- MODAL: Alta de producto (nuevo o que ofrece un proveedor) -->
+  <div class="modal modal--wide" id="modal-prod-crear" role="dialog" aria-modal="true" aria-labelledby="titulo-prod-crear">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar" data-cerrar-producto></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-prod-crear">Nuevo producto</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar" data-cerrar-producto>×</a>
+      </header>
+      <form class="form" id="form-prod-crear" action="#" method="post">
+        {% csrf_token %}
+        <div class="form__grid">
+          <div class="form__group">
+            <label for="prod-sku">SKU</label>
+            <input type="text" id="prod-sku" name="codigo_sku" maxlength="30" required placeholder="Ej. ALI-010" style="text-transform:uppercase">
+          </div>
+          <div class="form__group">
+            <label for="prod-nombre">Nombre del producto</label>
+            <input type="text" id="prod-nombre" name="nombre_producto" maxlength="100" required>
+          </div>
+          <div class="form__group">
+            <label for="prod-especie">Especie</label>
+            <select id="prod-especie" name="id_especie" required><option value="">Seleccionar…</option></select>
+          </div>
+          <div class="form__group">
+            <label for="prod-categoria">Categoría</label>
+            <select id="prod-categoria" name="id_categoria" required><option value="">Seleccionar…</option></select>
+          </div>
+          <div class="form__group">
+            <label for="prod-marca">Marca</label>
+            <select id="prod-marca" name="id_marca" required><option value="">Seleccionar…</option></select>
+          </div>
+          <div class="form__group" id="grupo-nueva-marca" hidden>
+            <label for="prod-nueva-marca">Nombre de la marca nueva</label>
+            <input type="text" id="prod-nueva-marca" name="nueva_marca" maxlength="50">
+          </div>
+          <div class="form__group">
+            <label for="prod-costo">Costo unitario (del proveedor)</label>
+            <input type="number" id="prod-costo" name="costo_unitario" min="0" step="0.01" required>
+          </div>
+          <div class="form__group">
+            <label for="prod-precio">Precio público</label>
+            <input type="number" id="prod-precio" name="precio_publico" min="0.01" step="0.01" required>
+          </div>
+          <div class="form__group">
+            <label for="prod-minimo">Stock mínimo</label>
+            <input type="number" id="prod-minimo" name="stock_minimo" min="0" step="1" value="5" required>
+          </div>
+          <div class="form__group">
+            <label for="prod-caducidad">Fecha de caducidad (opcional)</label>
+            <input type="date" id="prod-caducidad" name="fecha_caducidad">
+          </div>
+          <div class="form__group form__group--full">
+            <label for="prod-descripcion">Descripción (opcional)</label>
+            <textarea id="prod-descripcion" name="descripcion_producto" rows="2" maxlength="1000"></textarea>
+          </div>
+        </div>
+        <p class="notice" style="margin-top:14px;">
+          El producto se crea con <strong>stock 0</strong>. Las existencias entran cuando recibes una orden de compra del proveedor.
+        </p>
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost" data-cerrar-producto>Cancelar</a>
+          <button type="submit" class="btn btn--primary">Guardar producto</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Editar costo, precio y stock mínimo -->
+  <div class="modal modal--small" id="modal-prod-precios" role="dialog" aria-modal="true" aria-labelledby="titulo-prod-precios">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-prod-precios">Precios del producto</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <form class="form" id="form-prod-precios" action="#" method="post">
+        {% csrf_token %}
+        <input type="hidden" id="precios-id">
+        <p class="modal__text"><strong id="precios-nombre">Producto</strong></p>
+        <div class="form__grid">
+          <div class="form__group">
+            <label for="precios-costo">Costo unitario</label>
+            <input type="number" id="precios-costo" name="costo_unitario" min="0" step="0.01" required>
+          </div>
+          <div class="form__group">
+            <label for="precios-precio">Precio público</label>
+            <input type="number" id="precios-precio" name="precio_publico" min="0.01" step="0.01" required>
+          </div>
+          <div class="form__group form__group--full">
+            <label for="precios-minimo">Stock mínimo</label>
+            <input type="number" id="precios-minimo" name="stock_minimo" min="0" step="1" required>
+            <p class="form__hint">Con este nivel o menos, el producto aparece como «Stock bajo».</p>
+          </div>
+        </div>
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--primary">Guardar</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Ajustar stock (queda registrado como movimiento) -->
+  <div class="modal modal--small" id="modal-prod-ajuste" role="dialog" aria-modal="true" aria-labelledby="titulo-prod-ajuste">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-prod-ajuste">Ajustar stock</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <form class="form" id="form-prod-ajuste" action="#" method="post">
+        {% csrf_token %}
+        <input type="hidden" id="ajuste-id">
+        <p class="modal__text"><strong id="ajuste-nombre">Producto</strong> · Stock actual: <strong id="ajuste-actual">—</strong></p>
+        <div class="form__grid">
+          <div class="form__group form__group--full">
+            <label for="ajuste-nuevo">Nuevo stock (conteo físico)</label>
+            <input type="number" id="ajuste-nuevo" name="stock_nuevo" min="0" step="1" required>
+          </div>
+          <div class="form__group form__group--full">
+            <label for="ajuste-motivo">Motivo del ajuste</label>
+            <textarea id="ajuste-motivo" name="motivo" rows="3" minlength="5" maxlength="200" required placeholder="Ej. Conteo físico mensual"></textarea>
+          </div>
+        </div>
+        <p class="notice notice--warning" style="margin-top:14px;">
+          Se registra un movimiento con tu usuario y la fecha: <strong>Merma</strong> si el stock baja
+          o <strong>Compra</strong> (sin orden) si sube.
+        </p>
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--primary">Aplicar ajuste</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- ---------- CORTE DE CAJA ---------- -->
+
+  <!-- MODAL: Marcar corte como revisado -->
+  <div class="modal modal--small" id="modal-corte-revisar" role="dialog" aria-modal="true" aria-labelledby="titulo-corte-revisar">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-corte-revisar">Revisar corte de caja</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <p class="modal__text">
+        Confirmas que revisaste el corte del <strong id="revisar-corte-fecha">—</strong>
+        con un total vendido de <strong id="revisar-corte-total">—</strong>.
+        Al revisarlo, sus totales quedan fijos y <strong>los empleados ya no podrán registrar salidas de ese día</strong>.
+      </p>
+      <p class="notice notice--warning">Solo el gerente del turno vespertino debe hacer el corte de caja diario, una vez realizado no se podrá cambiar.</p>
+      <form class="form" id="form-corte-revisar" action="#" method="post">
+        {% csrf_token %}
+        <input type="hidden" id="revisar-corte-id">
+        <div class="form__group">
+          <label for="revisar-corte-obs">Observaciones (opcional)</label>
+          <textarea id="revisar-corte-obs" name="observaciones" rows="3" maxlength="5000"></textarea>
+        </div>
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--success-solid">Marcar como revisado</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- ---------- INCIDENTES DE TIENDA ---------- -->
+
+  <!-- MODAL: Ver incidente -->
+  <div class="modal" id="modal-inc-ver" role="dialog" aria-modal="true" aria-labelledby="titulo-inc-ver">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-inc-ver">Detalle del incidente</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <dl class="detail">
+        <div><dt>ID</dt><dd id="ver-inc-id">—</dd></div>
+        <div><dt>Fecha de reporte</dt><dd id="ver-inc-fecha">—</dd></div>
+        <div><dt>Reportado por</dt><dd id="ver-inc-empleado">—</dd></div>
+        <div><dt>Tipo</dt><dd id="ver-inc-tipo">—</dd></div>
+        <div><dt>Producto</dt><dd id="ver-inc-producto">—</dd></div>
+        <div><dt>Descripción</dt><dd id="ver-inc-descripcion">—</dd></div>
+        <div><dt>Estatus</dt><dd id="ver-inc-estatus">—</dd></div>
+        <div><dt>Revisado por</dt><dd id="ver-inc-revisor">—</dd></div>
+        <div><dt>Comentario</dt><dd id="ver-inc-comentario">—</dd></div>
+      </dl>
+      <footer class="modal__footer">
+        <a href="#mgr-panel" class="btn btn--primary">Cerrar</a>
+      </footer>
+    </div>
+  </div>
+
+  <!-- MODAL: Revisar / resolver incidente -->
+  <div class="modal modal--small" id="modal-inc-revisar" role="dialog" aria-modal="true" aria-labelledby="titulo-inc-revisar">
+    <a href="#mgr-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-inc-revisar">Atender incidente</h2>
+        <a href="#mgr-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <p class="modal__text">Incidente <strong id="revisar-inc-texto">seleccionado</strong></p>
+      <form class="form" id="form-inc-revisar" action="#" method="post">
+        {% csrf_token %}
+        <input type="hidden" id="revisar-inc-id">
+        <div class="form__group">
+          <label for="revisar-inc-estatus">Nuevo estatus</label>
+          <select id="revisar-inc-estatus" name="estatus" required>
+            <option value="Revisado">Revisado (en atención)</option>
+            <option value="Resuelto">Resuelto</option>
+          </select>
+        </div>
+        <div class="form__group">
+          <label for="revisar-inc-comentario">Comentario (opcional)</label>
+          <textarea id="revisar-inc-comentario" name="comentario_revision" rows="3" maxlength="2000" placeholder="Ej. Se dio de baja la mercancía dañada."></textarea>
+        </div>
+        <footer class="modal__footer">
+          <a href="#mgr-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--success-solid">Guardar</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <script src="{% static 'usuarios/panel-comun.js' %}"></script>
+  <script src="{% static 'usuarios/gerente-compras.js' %}"></script>
+</body>
+</html>

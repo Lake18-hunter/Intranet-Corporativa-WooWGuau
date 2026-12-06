@@ -11,7 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
-from decouple import config
+from decouple import Csv, config
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -24,9 +24,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = config("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = config("DEBUG", default=True, cast=bool)
 
-ALLOWED_HOSTS = []
+# En Azure: el dominio o IP del servidor, separados por comas (ej. "intranet.woowguau.mx,10.20.2.4")
+ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="127.0.0.1,localhost", cast=Csv())
+
+# Orígenes HTTPS desde los que se envían formularios (ej. "https://intranet.woowguau.mx")
+CSRF_TRUSTED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="", cast=Csv())
 
 
 # Application definition
@@ -43,6 +47,7 @@ INSTALLED_APPS = [
     'compras',
     'personal',
     'incidentes',
+    'graficas',
 ]
 
 MIDDLEWARE = [
@@ -78,6 +83,26 @@ WSGI_APPLICATION = 'intranet_woowguau.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
+# Las credenciales se leen del archivo .env (ver .env.example).
+# Azure Database for MySQL (servidor flexible) exige conexión cifrada (TLS):
+#   - DB_SSL_CA: ruta al certificado raíz (Azure/certs/combined-ca.pem, lo arma Azure/tunel_bd_windows.ps1) -> valida el servidor.
+#   - DB_SSL=True sin DB_SSL_CA: cifra la conexión sin validar el certificado.
+#   - En local (MySQL sin TLS) deja ambos vacíos.
+DB_SSL_CA = config("DB_SSL_CA", default="")
+if DB_SSL_CA and not Path(DB_SSL_CA).is_absolute():
+    # Ruta relativa a la carpeta del proyecto (ej. Azure/certs/combined-ca.pem)
+    DB_SSL_CA = str(BASE_DIR / DB_SSL_CA)
+DB_SSL = config("DB_SSL", default=False, cast=bool)
+
+_opciones_bd = {
+    "charset": "utf8mb4",
+    "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
+}
+if DB_SSL_CA:
+    _opciones_bd["ssl"] = {"ca": DB_SSL_CA}
+elif DB_SSL:
+    _opciones_bd["ssl_mode"] = "REQUIRED"
+
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.mysql",
@@ -85,7 +110,9 @@ DATABASES = {
         "USER": config("DB_USER"),
         "PASSWORD": config("DB_PASSWORD"),
         "HOST": config("DB_HOST"),
-        "PORT": "3306",
+        "PORT": config("DB_PORT", default="3306"),
+        "OPTIONS": _opciones_bd,
+        "CONN_MAX_AGE": config("DB_CONN_MAX_AGE", default=60, cast=int),
     }
 }
 
@@ -125,6 +152,9 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+
+# Carpeta donde `python manage.py collectstatic` reúne los estáticos para producción
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 
 # Email

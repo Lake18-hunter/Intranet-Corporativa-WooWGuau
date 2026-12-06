@@ -69,6 +69,11 @@ def _orden_dict(o, con_detalle=False):
             if o.fecha_recepcion else None
         ),
         "creada_por": o.usuario_crea.nombre_usuario,
+        "fecha_alta": (
+            timezone.localtime(o.fecha_alta).date().isoformat()
+            if o.fecha_alta and timezone.is_aware(o.fecha_alta)
+            else (o.fecha_alta.date().isoformat() if o.fecha_alta else None)
+        ),
     }
 
     if con_detalle:
@@ -511,3 +516,59 @@ def orden_recibir(request, id_orden):
 
     orden = _ordenes().get(pk=id_orden)
     return JsonResponse({"orden": _orden_dict(orden, con_detalle=True)}, status=200)
+
+
+@rol_requerido("gerente")
+@require_POST
+def orden_editar(request, id_orden):
+    """
+    Reemplaza proveedor, observaciones y renglones de una orden en Borrador.
+    Recibe los mismos campos que orden_crear.
+    """
+    datos, renglones, errores = validar_orden(request.POST)
+    if errores:
+        return JsonResponse({"errores": errores}, status=400)
+
+    proveedor = Proveedor.objects.filter(pk=datos["id_proveedor"], estatus_proveedor=1).first()
+    if proveedor is None:
+        return JsonResponse({"errores": {"id_proveedor": "El proveedor no existe o está inactivo."}}, status=400)
+
+    ids_producto = [r["id_producto"] for r in renglones]
+    productos = {p.pk: p for p in Producto.objects.filter(pk__in=ids_producto, estatus_producto=True)}
+    faltantes = [str(i) for i in ids_producto if i not in productos]
+    if faltantes:
+        return JsonResponse(
+            {"errores": {"renglones": "Productos inexistentes o descontinuados: " + ", ".join(faltantes)}},
+            status=400,
+        )
+
+    finales, total = [], Decimal("0.00")
+    for renglon in renglones:
+        producto = productos[renglon["id_producto"]]
+        costo = renglon["costo_unitario"] if renglon["costo_unitario"] is not None else producto.costo_unitario
+        if costo is None or costo <= 0:
+            return JsonResponse(
+                {"errores": {"renglones": f"El producto {producto.pk} no tiene un costo válido."}}, status=400
+            )
+        finales.append((producto, renglon["cantidad"], costo))
+        total += costo * renglon["cantidad"]
+    if total > MAX_TOTAL:
+        return JsonResponse({"errores": {"renglones": "El total de la orden es demasiado grande."}}, status=400)
+
+    with transaction.atomic():
+        orden = OrdenCompra.objects.select_for_update().filter(pk=id_orden).first()
+        if orden is None:
+            return _no_encontrado("Orden no encontrada.")
+        if orden.estatus_orden != BORRADOR:
+            return JsonResponse({"error": "Solo se puede editar una orden en Borrador."}, status=409)
+        orden.proveedor = proveedor
+        orden.observaciones = datos["observaciones"]
+        orden.total_orden = total
+        orden.save(update_fields=["proveedor", "observaciones", "total_orden"])
+        orden.detalles.all().delete()
+        DetalleOrdenCompra.objects.bulk_create([
+            DetalleOrdenCompra(orden=orden, producto=p, cantidad_solicitada=cant, costo_unitario=costo)
+            for p, cant, costo in finales
+        ])
+
+    return JsonResponse({"orden": _orden_dict(_ordenes().get(pk=id_orden), con_detalle=True)})

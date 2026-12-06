@@ -1,5 +1,5 @@
-from django.http import HttpResponse
 from django.shortcuts import render, redirect
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from .decorators import rol_requerido
@@ -29,10 +29,24 @@ def _tipo_de_rol(nombre_rol):
     return None
 
 
+def _destino_de_sesion(request):
+    """Devuelve el nombre de la URL del panel del usuario en sesión, o None."""
+    if not request.session.get("usuario_id"):
+        return None
+    return DESTINOS.get(request.session.get("rol"))
+
+
+@ensure_csrf_cookie
 @require_http_methods(["GET", "POST"])
 def login_view(request):
     if request.method == "GET":
-        return render(request, "usuarios/index.html")
+        # Si ya hay sesión, se envía directo al panel de su rol
+        # (el decorador del panel vuelve a validar la cuenta en la BD).
+        destino = _destino_de_sesion(request)
+        if destino:
+            return redirect(destino)
+        aviso = "Cerraste sesión correctamente." if request.GET.get("salida") else None
+        return render(request, "usuarios/index.html", {"aviso": aviso})
 
     correo = request.POST.get("correo", "").strip()
     contrasena = request.POST.get("contrasena", "")
@@ -41,7 +55,7 @@ def login_view(request):
         return render(
             request,
             "usuarios/index.html",
-            {"error": "Escribe tu correo y tu contraseña."},
+            {"error": "Escribe tu correo y tu contraseña.", "correo": correo},
             status=400,
         )
 
@@ -54,7 +68,7 @@ def login_view(request):
         return render(
             request,
             "usuarios/index.html",
-            {"error": "Correo o contraseña incorrectos."},
+            {"error": "Correo o contraseña incorrectos.", "correo": correo},
             status=401,
         )
 
@@ -62,7 +76,7 @@ def login_view(request):
         return render(
             request,
             "usuarios/index.html",
-            {"error": "Tu cuenta está inactiva. Contacta al administrador."},
+            {"error": "Tu cuenta está inactiva. Contacta al administrador.", "correo": correo},
             status=403,
         )
 
@@ -71,7 +85,7 @@ def login_view(request):
         return render(
             request,
             "usuarios/index.html",
-            {"error": "Tu cuenta no tiene un rol válido. Contacta al administrador."},
+            {"error": "Tu cuenta no tiene un rol válido. Contacta al administrador.", "correo": correo},
             status=403,
         )
 
@@ -84,39 +98,81 @@ def login_view(request):
     request.session["nombre_usuario"] = user.nombre_usuario
     request.session["rol"] = tipo  # "admin", "empleado" o "gerente"
 
+    # "Recordarme" sin marcar: la sesión termina al cerrar el navegador.
+    if not request.POST.get("recordarme"):
+        request.session.set_expiry(0)
+
     return redirect(DESTINOS[tipo])
 
 
+@require_http_methods(["GET", "POST"])
 def logout_view(request):
     request.session.flush()
-    return redirect("login")
+    return redirect(f"{reverse('login')}?salida=1")
 
+
+def inicio(request):
+    """Envía a cada usuario al panel de su rol (o al login si no hay sesión)."""
+    return redirect(_destino_de_sesion(request) or "login")
+
+
+def _pagina(request, plantilla):
+    return render(
+        request,
+        f"usuarios/{plantilla}",
+        {"nombre": request.session.get("nombre_usuario")},
+    )
+
+
+# -------------------------------------
+# ADMINISTRADOR
+# -------------------------------------
 
 @ensure_csrf_cookie
 @rol_requerido("admin")
 def panel_admin(request):
-    return render(
-        request,
-        "usuarios/panel_admin.html",
-        {"nombre": request.session.get("nombre_usuario")},
-    )
+    return _pagina(request, "panel_admin.html")
 
 
 @ensure_csrf_cookie
-@rol_requerido("empleado")
-def panel_empleado(request):
-    return render(
-        request,
-        "usuarios/panel_empleado.html",
-        {"nombre": request.session.get("nombre_usuario")},
-    )
+@rol_requerido("admin")
+def admin_reportes(request):
+    return _pagina(request, "admin_reportes.html")
 
+
+# -------------------------------------
+# GERENTE
+# -------------------------------------
 
 @ensure_csrf_cookie
 @rol_requerido("gerente")
 def panel_gerente(request):
-    return render(
-        request,
-        "usuarios/panel_gerente.html",
-        {"nombre": request.session.get("nombre_usuario")},
-    )
+    return _pagina(request, "panel_gerente.html")
+
+
+@ensure_csrf_cookie
+@rol_requerido("gerente")
+def gerente_compras(request):
+    return _pagina(request, "gerente_compras.html")
+
+
+@ensure_csrf_cookie
+@rol_requerido("gerente")
+def gerente_reporte(request):
+    return _pagina(request, "gerente_reporte.html")
+
+
+# -------------------------------------
+# EMPLEADO
+# -------------------------------------
+
+@ensure_csrf_cookie
+@rol_requerido("empleado")
+def panel_empleado(request):
+    return _pagina(request, "panel_empleado.html")
+
+
+@ensure_csrf_cookie
+@rol_requerido("empleado")
+def empleado_incidentes(request):
+    return _pagina(request, "empleado_incidentes.html")

@@ -41,6 +41,7 @@ class Producto(models.Model):
     estatus_producto = models.BooleanField(default=True)   # 1 activo, 0 descontinuado
     costo_unitario = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     stock_minimo = models.IntegerField(default=5)
+    fecha_caducidad = models.DateField(null=True, blank=True)
 
     class Meta:
         managed = False

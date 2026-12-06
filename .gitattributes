@@ -1,0 +1,17 @@
+# Saltos de línea: en el repositorio se guardan siempre como LF y Git los
+# convierte al formato de cada sistema (CRLF en Windows) al descargar.
+* text=auto
+
+# Los scripts de bash deben conservar LF aunque se descarguen en Windows
+*.sh   text eol=lf
+# Los scripts de PowerShell conservan CRLF
+*.ps1  text eol=crlf
+
+# Archivos binarios: nunca convertir
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.zip  binary
+*.crt  binary
