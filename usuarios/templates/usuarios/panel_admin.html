@@ -358,7 +358,8 @@
       <p class="modal__text" id="texto-baja">
         ¿Seguro que deseas dar de baja a <strong id="baja-nombre">este empleado</strong>?
         Su expediente se conservará con estatus <em>Baja</em> y su cuenta de acceso se desactivará,
-        por lo que ya no podrá iniciar sesión.
+        por lo que ya no podrá iniciar sesión. Después podrás eliminarlo permanentemente si necesitas
+        liberar su número de empleado.
       </p>
       <form id="form-baja" action="#" method="post">
         <input type="hidden" id="baja-id" name="id_empleado">
@@ -366,6 +367,42 @@
         <footer class="modal__footer">
           <a href="#admin-panel" class="btn btn--ghost">Cancelar</a>
           <button type="submit" class="btn btn--danger-solid">Sí, dar de baja</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Eliminar permanentemente (solo empleados dados de baja) -->
+  <div class="modal modal--small" id="modal-eliminar" role="alertdialog" aria-modal="true" aria-labelledby="titulo-eliminar" aria-describedby="texto-eliminar">
+    <a href="#admin-panel" class="modal__overlay" aria-label="Cerrar"></a>
+    <div class="modal__content">
+      <header class="modal__header">
+        <h2 id="titulo-eliminar">Eliminar empleado permanentemente</h2>
+        <a href="#admin-panel" class="modal__close" aria-label="Cerrar">×</a>
+      </header>
+      <div class="modal__text" id="texto-eliminar">
+        <p>
+          Se borrará de la base de datos el expediente de <strong id="eliminar-nombre">este empleado</strong>
+          junto con sus horarios, asistencias e incidencias laborales. El número
+          <strong id="eliminar-numero-texto">EMP-000</strong> quedará libre para un nuevo empleado.
+        </p>
+        <p>
+          Su cuenta de acceso también se borra, salvo que haya registrado ventas, órdenes, cortes,
+          incidentes o reportes: en ese caso se conserva desactivada para no perder ese historial.
+        </p>
+        <p><strong>Esta acción no se puede deshacer.</strong></p>
+      </div>
+      <form id="form-eliminar" action="#" method="post">
+        <input type="hidden" id="eliminar-id" name="id_empleado">
+        <div class="form__group">
+          <label for="eliminar-confirmacion">Para confirmar, escribe el número de empleado</label>
+          <input type="text" id="eliminar-confirmacion" name="confirmacion" autocomplete="off" required>
+          <small class="form__error" data-error-for="confirmacion" aria-live="polite"></small>
+        </div>
+        <p class="form__error form__error--general" data-error-for="general" aria-live="polite"></p>
+        <footer class="modal__footer">
+          <a href="#admin-panel" class="btn btn--ghost">Cancelar</a>
+          <button type="submit" class="btn btn--danger-solid">Eliminar permanentemente</button>
         </footer>
       </form>
     </div>

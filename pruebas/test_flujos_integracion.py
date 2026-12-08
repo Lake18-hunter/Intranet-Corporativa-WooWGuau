@@ -220,3 +220,66 @@ class FlujoPersonalTests(BaseWooWGuau):
             "hora_entrada": "18:00", "hora_salida": "10:00",
         })
         self.assertEqual(r.status_code, 400)
+
+
+class CambiosDelAdministradorTests(BaseWooWGuau):
+    """Lo que cambia el administrador se ve en los demás paneles sin volver a iniciar sesión."""
+
+    def test_barra_muestra_nombre_del_expediente(self):
+        r = self.entrar("empleado").get("/panel-empleado/")
+        self.assertContains(r, "Luis Soto")
+
+    def test_cambio_de_nombre_se_ve_sin_volver_a_entrar(self):
+        empleado = self.entrar("empleado")
+        self.assertContains(empleado.get("/panel-empleado/"), "Luis Soto")
+        self.empleado.nombre_empleado = "Luis Alberto"
+        self.empleado.save()
+        r = empleado.get("/panel-empleado/")
+        self.assertContains(r, "Luis Alberto Soto")
+        self.assertNotContains(r, ">Luis Soto<")
+
+    def test_cuenta_sin_expediente_muestra_nombre_de_usuario(self):
+        gerente = self.entrar("gerente")
+        self.assertContains(gerente.get("/panel-gerente/"), ">gerente<")
+        type(self.usuarios["gerente"]).objects.filter(pk=self.usuarios["gerente"].pk).update(nombre_usuario="gerente.norte")
+        self.assertContains(gerente.get("/panel-gerente/"), ">gerente.norte<")
+
+
+class CambiarDiaDeHorarioTests(BaseWooWGuau):
+
+    def crear(self, g, dia, entrada="08:00", salida="15:00"):
+        r = g.post("/personal/horarios/crear/", {"id_empleado": self.empleado.pk, "dias_semana": [dia],
+                                                 "hora_entrada": entrada, "hora_salida": salida})
+        self.assertEqual(r.status_code, 201, r.content)
+        return J(r)["horarios"][0]["id"]
+
+    def test_cambiar_el_dia_de_un_horario(self):
+        g = self.entrar("gerente")
+        hid = self.crear(g, "Lunes")
+        r = g.post(f"/personal/horarios/{hid}/editar/", {"dia_semana": "Miercoles", "hora_entrada": "15:00", "hora_salida": "22:00"})
+        self.assertEqual(r.status_code, 200, r.content)
+        h = J(r)["horario"]
+        self.assertEqual((h["dia"], h["turno"]), ("Miercoles", "Vespertino"))
+        self.assertEqual([x["dia"] for x in J(g.get("/personal/horarios/"))["horarios"]], ["Miercoles"])
+
+    def test_no_permite_dia_repetido(self):
+        g = self.entrar("gerente")
+        hid = self.crear(g, "Lunes")
+        self.crear(g, "Martes")
+        r = g.post(f"/personal/horarios/{hid}/editar/", {"dia_semana": "Martes", "hora_entrada": "08:00", "hora_salida": "15:00"})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("ya tiene horario el Martes", J(r)["errores"]["dia_semana"])
+        dias = sorted(x["dia"] for x in J(g.get("/personal/horarios/"))["horarios"])
+        self.assertEqual(dias, ["Lunes", "Martes"])
+
+    def test_dia_invalido(self):
+        g = self.entrar("gerente")
+        hid = self.crear(g, "Lunes")
+        r = g.post(f"/personal/horarios/{hid}/editar/", {"dia_semana": "Feriado", "hora_entrada": "08:00", "hora_salida": "15:00"})
+        self.assertEqual(r.status_code, 400)
+
+    def test_sin_dia_conserva_el_actual(self):
+        g = self.entrar("gerente")
+        hid = self.crear(g, "Viernes")
+        r = g.post(f"/personal/horarios/{hid}/editar/", {"hora_entrada": "09:00", "hora_salida": "14:00"})
+        self.assertEqual(J(r)["horario"]["dia"], "Viernes")

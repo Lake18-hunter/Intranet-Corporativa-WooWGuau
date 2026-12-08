@@ -79,8 +79,16 @@ def _opcion(datos, campo, etiqueta, opciones, limpio, errores):
 # -----------------------------------------
 
 def validar_horario(datos, es_alta):
-    """Alta: id_empleado y uno o más dias_semana. Edición: solo horas."""
+    """Alta: id_empleado y uno o más dias_semana. Edición: horas y, opcionalmente, dia_semana."""
     limpio, errores = {}, {}
+
+    if not es_alta:
+        dia = limpiar_texto(datos.get("dia_semana"))
+        if dia:
+            if dia in HorarioEmpleado.DIAS:
+                limpio["dia_semana"] = dia
+            else:
+                errores["dia_semana"] = "El día no es válido."
 
     if es_alta:
         id_empleado = _entero_positivo(datos.get("id_empleado"))

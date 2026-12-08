@@ -2,7 +2,7 @@ from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
-from .decorators import rol_requerido
+from .decorators import nombre_para_mostrar, rol_requerido
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from .models import UsuarioSistema
@@ -95,7 +95,7 @@ def login_view(request):
 
     request.session.cycle_key()
     request.session["usuario_id"] = user.pk
-    request.session["nombre_usuario"] = user.nombre_usuario
+    request.session["nombre_usuario"] = nombre_para_mostrar(user)
     request.session["rol"] = tipo  # "admin", "empleado" o "gerente"
 
     # "Recordarme" sin marcar: la sesión termina al cerrar el navegador.

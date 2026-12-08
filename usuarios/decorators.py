@@ -5,7 +5,24 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 
-from .models import UsuarioSistema
+from .models import Empleado, UsuarioSistema
+
+
+def nombre_para_mostrar(usuario):
+    """
+    Nombre que se muestra en la barra de los paneles: el del expediente
+    (nombre y apellido) si la cuenta tiene uno; si no, el nombre de usuario.
+    Se consulta en cada petición, así un cambio del administrador se ve al instante.
+    """
+    expediente = (
+        Empleado.objects
+        .filter(usuario_id=usuario.pk)
+        .values("nombre_empleado", "apellido_paterno")
+        .first()
+    )
+    if expediente:
+        return f"{expediente['nombre_empleado']} {expediente['apellido_paterno']}".strip()
+    return usuario.nombre_usuario
 
 
 def _normalizar_rol(nombre_rol):
@@ -63,8 +80,12 @@ def rol_requerido(*roles_permitidos):
             # 3. Obtener el rol actual desde la base de datos.
             rol_actual = _normalizar_rol(usuario.rol.nombre_rol)
 
-            # 4. Actualizar el rol guardado en la sesión.
+            # 4. Actualizar el rol y el nombre guardados en la sesión,
+            #    para que los cambios del administrador se vean sin volver a entrar.
             request.session["rol"] = rol_actual
+            nombre = nombre_para_mostrar(usuario)
+            if request.session.get("nombre_usuario") != nombre:
+                request.session["nombre_usuario"] = nombre
 
             # 5. Comprobar los permisos para la vista solicitada.
             if rol_actual not in roles_permitidos:
