@@ -17,6 +17,7 @@ from .models import Asistencia, HorarioEmpleado, IncidenciaLaboral
 from .validators import validar_asistencia, validar_horario, validar_incidencia
 
 BAJA = "Baja Logica"
+DIAS_TEXTO = {"Miercoles": "Miércoles", "Sabado": "Sábado"}
 
 
 def _errores(errores, status=400):
@@ -63,15 +64,18 @@ def _empleado_dict(e):
 
 
 def _siguiente_numero():
-    """EMP-### siguiente al mayor existente."""
-    mayor = 0
+    """Primer EMP-### libre: reutiliza los números de expedientes eliminados."""
+    usados = set()
     for numero in Empleado.objects.filter(numero_empleado__startswith="EMP-").values_list(
         "numero_empleado", flat=True
     ):
         m = re.fullmatch(r"EMP-(\d+)", numero)
         if m:
-            mayor = max(mayor, int(m.group(1)))
-    return f"EMP-{mayor + 1:03d}"
+            usados.add(int(m.group(1)))
+    n = 1
+    while n in usados:
+        n += 1
+    return f"EMP-{n:03d}"
 
 
 @rol_requerido("gerente")
@@ -211,11 +215,25 @@ def horario_editar(request, id_horario):
     datos, errores = validar_horario(request.POST, es_alta=False)
     if errores:
         return _errores(errores)
-    filas = HorarioEmpleado.objects.filter(pk=id_horario).update(
-        hora_entrada=datos["hora_entrada"], hora_salida=datos["hora_salida"]
-    )
-    if not filas:
+    horario = HorarioEmpleado.objects.filter(pk=id_horario).first()
+    if horario is None:
         return _error("Horario no encontrado.", 404)
+
+    dia = datos.get("dia_semana", horario.dia_semana)
+    if dia != horario.dia_semana and HorarioEmpleado.objects.filter(
+        empleado_id=horario.empleado_id, dia_semana=dia
+    ).exists():
+        return _errores({"dia_semana": f"Este empleado ya tiene horario el {DIAS_TEXTO.get(dia, dia)}. "
+                                       "Edita o elimina ese horario primero."}, 409)
+
+    horario.dia_semana = dia
+    horario.hora_entrada = datos["hora_entrada"]
+    horario.hora_salida = datos["hora_salida"]
+    try:
+        with transaction.atomic():
+            horario.save()
+    except IntegrityError:
+        return _errores({"dia_semana": "Este empleado ya tiene horario ese día."}, 409)
     return JsonResponse({"horario": _horario_dict(HorarioEmpleado.objects.select_related("empleado").get(pk=id_horario))})
 
 

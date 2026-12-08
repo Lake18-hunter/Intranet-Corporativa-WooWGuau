@@ -104,6 +104,12 @@ urlpatterns = [
     ),
 
     path(
+        "empleados/<int:id_empleado>/eliminar/",
+        views_empleados.empleado_eliminar,
+        name="empleado_eliminar"
+    ),
+
+    path(
         "empleados/<int:id_empleado>/",
         views_empleados.empleado_detalle,
         name="empleado_detalle"

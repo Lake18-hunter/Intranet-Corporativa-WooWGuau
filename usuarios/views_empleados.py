@@ -1,6 +1,7 @@
 
 from django.contrib.auth.hashers import make_password
 from django.db import IntegrityError, transaction
+from django.db.models import ProtectedError, RestrictedError
 from django.http import JsonResponse
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_POST
@@ -294,6 +295,104 @@ def empleado_baja(request, id_empleado):
 
     return JsonResponse({
         "empleado": _a_dict(empleado)
+    })
+
+
+# -----------------------------------------
+# ELIMINACIÓN PERMANENTE DEL EMPLEADO
+# -----------------------------------------
+
+@rol_requerido("admin")
+@require_POST
+def empleado_eliminar(request, id_empleado):
+    """
+    Borra definitivamente el expediente de un empleado que ya está
+    dado de baja, para que su número (EMP-###) se pueda volver a usar.
+
+    - Con el expediente se borran sus horarios, asistencias e
+      incidencias laborales (ON DELETE CASCADE en la BD).
+    - Su cuenta de acceso se borra solo si no tiene historial.
+      Si registró ventas, órdenes, cortes, incidentes o reportes,
+      la base de datos la protege (ON DELETE RESTRICT): se conserva
+      desactivada y sin expediente para no perder ese historial.
+    """
+
+    try:
+        with transaction.atomic():
+
+            empleado = (
+                Empleado.objects
+                .select_for_update()
+                .select_related("usuario")
+                .filter(pk=id_empleado)
+                .first()
+            )
+
+            if empleado is None:
+                return _no_encontrado()
+
+            if empleado.estatus_laboral != "Baja Logica":
+                return JsonResponse(
+                    {
+                        "error": (
+                            "Primero da de baja al empleado; "
+                            "solo se pueden eliminar expedientes dados de baja."
+                        )
+                    },
+                    status=409
+                )
+
+            if (
+                empleado.usuario_id is not None
+                and empleado.usuario_id == request.session.get("usuario_id")
+            ):
+                return JsonResponse(
+                    {"error": "No puedes eliminar tu propio expediente."},
+                    status=409
+                )
+
+            numero = empleado.numero_empleado
+            usuario = empleado.usuario
+
+            empleado.delete()
+
+            cuenta = "sin_cuenta"
+
+            if usuario is not None:
+                try:
+                    # Punto de guardado: si la cuenta tiene historial,
+                    # solo se revierte este paso, no el borrado del expediente.
+                    with transaction.atomic():
+                        usuario.delete()
+                    cuenta = "eliminada"
+
+                except (ProtectedError, RestrictedError, IntegrityError):
+                    cuenta = "conservada"
+                    campos = {"estatus_cuenta": False}
+
+                    # Libera el nombre de usuario si era el número de empleado,
+                    # para que la nueva cuenta de ese número no choque con él.
+                    if usuario.nombre_usuario.lower() == numero.lower():
+                        campos["nombre_usuario"] = (
+                            f"{usuario.nombre_usuario}-baja-{usuario.pk}"
+                        )[:50]
+
+                    UsuarioSistema.objects.filter(
+                        pk=usuario.pk
+                    ).update(**campos)
+
+    except (ProtectedError, RestrictedError, IntegrityError):
+        return JsonResponse(
+            {"error": "No se pudo eliminar el expediente del empleado."},
+            status=409
+        )
+
+    return JsonResponse({
+        "eliminado": {
+            "id_empleado": id_empleado,
+            "numero_empleado": numero,
+            "cuenta": cuenta,
+        }
     })
 
 

@@ -148,7 +148,7 @@
       }
       case "editar-hor": {
         const h = buscar("horarios", id);
-        ponerValores({ "editar-hor-id": h.id, "editar-hor-empleado": h.empleado, "editar-hor-dia": DIA[h.dia] || h.dia,
+        ponerValores({ "editar-hor-id": h.id, "editar-hor-empleado": h.empleado, "editar-hor-dia": h.dia,
           "editar-hor-entrada": h.entrada, "editar-hor-salida": h.salida });
         sincronizarTurno($("editar-hor-turno"));
         abrir("modal-hor-editar");

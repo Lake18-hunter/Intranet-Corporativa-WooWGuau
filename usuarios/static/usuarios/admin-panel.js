@@ -17,6 +17,7 @@ const RUTAS = {
   crear:         "/empleados/crear/",
   editar:        (id) => `/empleados/${id}/editar/`,
   baja:          (id) => `/empleados/${id}/baja/`,
+  eliminar:      (id) => `/empleados/${id}/eliminar/`,
   crearCuenta:   (id) => `/empleados/${id}/cuenta/crear/`,
   editarCuenta:  (id) => `/empleados/${id}/cuenta/editar/`,
 };
@@ -232,6 +233,15 @@ const api = {
     }
     return peticionPost(RUTAS.baja(id), new FormData());
   },
+
+  async eliminar(id) {
+    if (USAR_DATOS_DE_PRUEBA) {
+      const e = empleadosPrueba.find((x) => x.id_empleado === id);
+      empleadosPrueba = empleadosPrueba.filter((x) => x.id_empleado !== id);
+      return { ok: true, datos: { eliminado: { id_empleado: id, numero_empleado: e.numero_empleado, cuenta: e.cuenta ? "eliminada" : "sin_cuenta" } } };
+    }
+    return peticionPost(RUTAS.eliminar(id), new FormData());
+  },
 };
 
 /* =====================================================
@@ -383,6 +393,8 @@ function crearFila(e) {
   if (e.estatus_laboral !== "Baja Logica") {
     acciones.appendChild(crearBotonAccion("Editar", "#modal-editar", "editar", "btn--secondary"));
     acciones.appendChild(crearBotonAccion("Dar de baja", "#modal-baja", "baja", "btn--danger"));
+  } else {
+    acciones.appendChild(crearBotonAccion("Eliminar", "#modal-eliminar", "eliminar", "btn--danger"));
   }
 
   tr.append(
@@ -448,6 +460,20 @@ function prepararModalCrear() {
   $("crear-seccion-empleado").disabled = false;
   $("crear-ingreso").max = hoyISO();
   $("titulo-crear").textContent = "Nuevo empleado";
+  $("crear-numero").value = siguienteNumeroLibre();
+}
+
+// Primer EMP-### que no usa ningún expediente (incluye los números liberados al eliminar)
+function siguienteNumeroLibre() {
+  const usados = new Set(
+    empleados
+      .map((e) => /^EMP-(\d+)$/i.exec(e.numero_empleado))
+      .filter(Boolean)
+      .map((m) => Number(m[1]))
+  );
+  let n = 1;
+  while (usados.has(n)) n++;
+  return `EMP-${String(n).padStart(3, "0")}`;
 }
 
 // Al elegir un expediente existente, se rellenan sus datos y se bloquean
@@ -460,6 +486,7 @@ function alCambiarExpediente() {
   if (!e) {
     seccion.disabled = false;
     seccion.querySelectorAll("input").forEach((i) => (i.value = ""));
+    $("crear-numero").value = siguienteNumeroLibre();
     $("crear-estatus").value = "Activo";
     $("titulo-crear").textContent = "Nuevo empleado";
     return;
@@ -657,6 +684,51 @@ async function alEnviarBaja(evento) {
 }
 
 /* =====================================================
+   MODAL: ELIMINAR PERMANENTEMENTE
+   ===================================================== */
+
+function prepararModalEliminar(e) {
+  const form = $("form-eliminar");
+  form.reset();
+  limpiarErrores(form);
+  $("eliminar-id").value = e.id_empleado;
+  $("eliminar-nombre").textContent = nombreCompleto(e);
+  $("eliminar-numero-texto").textContent = e.numero_empleado;
+  $("eliminar-confirmacion").placeholder = e.numero_empleado;
+  setTimeout(() => $("eliminar-confirmacion").focus(), 50);
+}
+
+async function alEnviarEliminar(evento) {
+  evento.preventDefault();
+  const form = $("form-eliminar");
+  limpiarErrores(form);
+
+  const e = empleadoPorId($("eliminar-id").value);
+  if (!e) return mostrarErrores(form, { general: "Selecciona un empleado de la tabla." });
+
+  const escrito = $("eliminar-confirmacion").value.trim().toUpperCase();
+  if (escrito !== e.numero_empleado.toUpperCase()) {
+    return mostrarErrores(form, { confirmacion: `Escribe ${e.numero_empleado} para confirmar.` });
+  }
+
+  bloquearBoton(form, true);
+  const { ok, datos } = await api.eliminar(e.id_empleado);
+  bloquearBoton(form, false);
+
+  if (!ok) return mostrarErrores(form, { general: datos.error || "No se pudo eliminar al empleado." });
+
+  cerrarModal();
+  const r = datos.eliminado;
+  const mensajes = {
+    eliminada: "También se eliminó su cuenta de acceso.",
+    conservada: "Su cuenta se conservó desactivada porque tiene historial de operaciones.",
+    sin_cuenta: "",
+  };
+  mostrarAviso(`Expediente eliminado. El número ${r.numero_empleado} quedó libre. ${mensajes[r.cuenta] || ""}`.trim());
+  await cargarEmpleados();
+}
+
+/* =====================================================
    EVENTOS
    ===================================================== */
 
@@ -675,6 +747,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (boton.dataset.accion === "ver") prepararModalVer(e);
     if (boton.dataset.accion === "editar") prepararModalEditar(e);
     if (boton.dataset.accion === "baja") prepararModalBaja(e);
+    if (boton.dataset.accion === "eliminar") prepararModalEliminar(e);
     // El enlace (href="#modal-...") abre el modal por sí solo
     if (boton.dataset.accion === "asignar") {
       prepararModalCrear();
@@ -692,6 +765,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("form-crear").addEventListener("submit", alEnviarCrear);
   $("form-editar").addEventListener("submit", alEnviarEditar);
   $("form-baja").addEventListener("submit", alEnviarBaja);
+  $("form-eliminar").addEventListener("submit", alEnviarEliminar);
 
   // Al corregir un campo, se quita su mensaje de error
   document.querySelectorAll(".modal form").forEach((form) => {
